@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Scalper · قرار فوري</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Tajawal:wght@400;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#07090e;--bg2:#0f1520;--bg3:#161e2e;
+  --buy:#00e676;--sell:#ff1744;--neu:#ffab00;
+  --cyan:#00b0ff;--text:#dde8f0;--muted:#4a6070;
+  --border:rgba(0,176,255,0.08);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--text);font-family:'Tajawal',sans-serif;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(0,176,255,0.025) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(0,176,255,0.025) 1px,transparent 1px);
+  background-size:32px 32px;pointer-events:none;z-index:0}
+.shell{position:relative;z-index:1;max-width:480px;margin:0 auto;padding:12px 10px 80px}
+
+.decision-card{border-radius:18px;padding:18px;margin-bottom:12px;position:relative;overflow:hidden;border:1px solid}
+.decision-card.buy{background:linear-gradient(145deg,rgba(0,230,118,0.1),rgba(0,230,118,0.02));border-color:rgba(0,230,118,0.35)}
+.decision-card.sell{background:linear-gradient(145deg,rgba(255,23,68,0.12),rgba(255,23,68,0.02));border-color:rgba(255,23,68,0.35)}
+.decision-card.neutral{background:linear-gradient(145deg,rgba(255,171,0,0.08),rgba(255,171,0,0.01));border-color:rgba(255,171,0,0.3)}
+
+.dec-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+.dec-pair{font-size:13px;font-weight:700;color:var(--muted);font-family:'IBM Plex Mono',monospace}
+.dec-price{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:700;text-align:left}
+.dec-chg{font-family:'IBM Plex Mono',monospace;font-size:12px;text-align:left}
+.dec-time{font-size:10px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-top:3px}
+
+.dec-main{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.dec-dir{font-size:44px;font-weight:900;letter-spacing:-.02em;line-height:1}
+.dec-dir.buy{color:var(--buy)}
+.dec-dir.sell{color:var(--sell)}
+.dec-dir.neutral{color:var(--neu)}
+
+.conf-wrap{text-align:center}
+.conf-circle{position:relative;width:80px;height:80px;margin:0 auto}
+.conf-circle svg{width:80px;height:80px;transform:rotate(-90deg)}
+.conf-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:700}
+.conf-label{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.06em;margin-top:4px}
+
+.scores-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.score-item{background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+.score-name{font-size:9.5px;color:var(--muted);font-weight:700;letter-spacing:.04em;margin-bottom:5px;text-transform:uppercase}
+.score-bar-wrap{height:4px;background:rgba(255,255,255,0.06);border-radius:2px;position:relative;margin-bottom:3px}
+.score-bar{height:100%;border-radius:2px;position:absolute;top:0}
+.score-bar.pos{right:50%;background:var(--buy);transform-origin:right}
+.score-bar.neg{left:50%;background:var(--sell);transform-origin:left}
+.score-mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:rgba(255,255,255,0.15)}
+.score-val{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:700;text-align:center}
+
+.zone-card,.sltp-card,.chart-card,.sig-card,.upload-card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:12px}
+.card-title{font-size:11px;font-weight:800;color:var(--cyan);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;display:flex;align-items:center;gap:7px}
+.card-title::before{content:'';width:3px;height:13px;background:var(--cyan);border-radius:2px;box-shadow:0 0 8px var(--cyan)}
+
+.zone-bar-track{position:relative;height:40px;border-radius:8px;overflow:hidden;margin:8px 0 8px;background:rgba(255,255,255,0.03)}
+.zs{position:absolute;top:0;bottom:0}
+.z-buy-ext{background:rgba(0,230,118,0.35)}
+.z-buy{background:rgba(0,230,118,0.18)}
+.z-mid{background:rgba(100,120,140,0.1)}
+.z-sell{background:rgba(255,23,68,0.18)}
+.z-sell-ext{background:rgba(255,23,68,0.35)}
+.z-ptr{position:absolute;top:0;bottom:0;width:3px;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.9);transform:translateX(-50%);z-index:5;border-radius:2px}
+.zone-labels{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-top:4px}
+.liq-tag{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;font-size:12px;font-weight:700;margin-top:6px}
+.liq-buy{background:rgba(0,230,118,0.12);color:var(--buy);border:1px solid rgba(0,230,118,0.3)}
+.liq-sell{background:rgba(255,23,68,0.12);color:var(--sell);border:1px solid rgba(255,23,68,0.3)}
+.liq-neu{background:rgba(255,171,0,0.1);color:var(--neu);border:1px solid rgba(255,171,0,0.25)}
+
+.sltp-row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.04)}
+.sltp-row:last-child{border-bottom:none}
+.sltp-label{font-size:11px;color:var(--muted);font-weight:700;font-family:'IBM Plex Mono',monospace}
+.sltp-price{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:700}
+.sltp-rr{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted)}
+
+.chart-wrap{position:relative;height:220px}
+.chart-wrap-sm{position:relative;height:120px}
+
+.sig-row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04);margin-bottom:5px}
+.sig-row:last-child{margin-bottom:0}
+.sig-badge{padding:2px 8px;border-radius:4px;font-size:10px;font-weight:800;font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+.sb{background:rgba(0,230,118,0.15);color:var(--buy);border:1px solid rgba(0,230,118,.3)}
+.ss{background:rgba(255,23,68,0.15);color:var(--sell);border:1px solid rgba(255,23,68,.3)}
+.sd{background:rgba(255,171,0,0.12);color:var(--neu);border:1px solid rgba(255,171,0,.3)}
+.svb{background:rgba(0,176,255,0.12);color:var(--cyan);border:1px solid rgba(0,176,255,.3)}
+.svs{background:rgba(255,23,68,0.2);color:#ff6090;border:1px solid rgba(255,23,68,.4)}
+.sig-time{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);flex:1;text-align:right}
+.sig-price{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;min-width:58px;text-align:left}
+
+.upload-zone{border:2px dashed rgba(0,176,255,0.2);border-radius:12px;padding:24px 16px;text-align:center;cursor:pointer;transition:all .2s;background:rgba(0,176,255,0.02)}
+.upload-zone:hover,.upload-zone.drag{border-color:rgba(0,176,255,.6);background:rgba(0,176,255,.06)}
+.upload-icon{font-size:36px;margin-bottom:8px}
+.upload-text{font-size:13px;color:var(--muted);line-height:1.7}
+.upload-text strong{color:var(--cyan)}
+
+.how-to{font-size:12px;color:var(--muted);line-height:2.1;text-align:right;padding:12px 14px;background:rgba(255,255,255,0.02);border-radius:10px;margin-top:10px}
+
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:rgba(7,9,14,0.97);backdrop-filter:blur(20px);border-top:1px solid rgba(0,176,255,.12);display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 0;cursor:pointer;border-top:2px solid transparent;transition:all .15s}
+.nav-btn.active{border-top-color:var(--cyan)}
+.nav-btn .ni{font-size:19px}
+.nav-btn .nl{font-size:9.5px;font-weight:700;color:var(--muted)}
+.nav-btn.active .nl{color:var(--cyan)}
+
+.page{display:none}.page.active{display:block}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.decision-card,.zone-card,.sltp-card{animation:fadeUp .35s ease both}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.pulse{animation:pulse 2s infinite}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- PAGE: DECISION -->
+<div class="page active" id="page-dec">
+
+  <div class="decision-card" id="decCard">
+    <div class="dec-top">
+      <div>
+        <div class="dec-pair" id="decPair">ETH/USD · M1</div>
+        <div class="dec-time" id="decTime">--</div>
+      </div>
+      <div>
+        <div class="dec-price" id="decPrice">--</div>
+        <div class="dec-chg" id="decChg">--</div>
+      </div>
+    </div>
+
+    <div class="dec-main">
+      <div>
+        <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px;letter-spacing:.05em">القرار</div>
+        <div class="dec-dir" id="decDir">--</div>
+      </div>
+      <div class="conf-wrap">
+        <div class="conf-circle">
+          <svg viewBox="0 0 80 80">
+            <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="7"/>
+            <circle cx="40" cy="40" r="32" fill="none" stroke-width="7" stroke-linecap="round"
+              id="confRing" stroke-dasharray="201 201" stroke-dashoffset="201"/>
+          </svg>
+          <div class="conf-num" id="confNum">--</div>
+        </div>
+        <div class="conf-label">ثقة</div>
+      </div>
+    </div>
+
+    <div class="scores-grid" id="scoresGrid"></div>
+  </div>
+
+  <div class="zone-card">
+    <div class="card-title">السيولة · موقع السعر في المنطقة</div>
+    <div class="zone-bar-track" id="zoneBar"></div>
+    <div class="zone-labels">
+      <span style="color:var(--buy)">شراء قوي</span>
+      <span>محايد</span>
+      <span style="color:var(--sell)">بيع قوي</span>
+    </div>
+    <div style="display:flex;justify-content:center">
+      <div class="liq-tag" id="liqTag">--</div>
+    </div>
+  </div>
+
+  <div class="sltp-card">
+    <div class="card-title">نقاط الدخول · SL / TP</div>
+    <div id="sltpBody"></div>
+  </div>
+
+  <div class="chart-card">
+    <div class="card-title">شارت · آخر 100 شمعة</div>
+    <div class="chart-wrap"><canvas id="chartMain"></canvas></div>
+  </div>
+
+</div>
+
+<!-- PAGE: SIGNALS -->
+<div class="page" id="page-sig">
+  <div class="sig-card">
+    <div class="card-title">🚨 الإشارات</div>
+    <div id="sigList"></div>
+  </div>
+  <div class="chart-card">
+    <div class="card-title">FlowTrend</div>
+    <div class="chart-wrap-sm"><canvas id="chartFT"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="card-title">LinReg</div>
+    <div class="chart-wrap-sm"><canvas id="chartLR"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="card-title">SmartBand</div>
+    <div class="chart-wrap-sm"><canvas id="chartSB"></canvas></div>
+  </div>
+</div>
+
+<!-- PAGE: UPLOAD -->
+<div class="page" id="page-up">
+  <div class="upload-card">
+    <div class="upload-zone" id="upZone" onclick="document.getElementById('fInput').click()">
+      <div class="upload-icon">📁</div>
+      <div class="upload-text">
+        <strong>ارفع CSV جديد</strong><br>
+        من TradingView · أي أصل · أي فريم<br>
+        <span style="font-size:11px">بيحسب القرار تلقائياً</span>
+      </div>
+    </div>
+    <div class="how-to">
+      ١. افتح الشارت على TradingView<br>
+      ٢. اضغط على أي مؤشر ← Export Data<br>
+      ٣. ارفع الملف هنا مباشرة<br>
+      ٤. بيتحسب القرار فوراً ✅
+    </div>
+  </div>
+  <input type="file" id="fInput" accept=".csv" style="display:none">
+</div>
+
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <div class="nav-btn active" onclick="showPage('dec',this)">
+    <span class="ni">⚡</span><span class="nl">القرار</span>
+  </div>
+  <div class="nav-btn" onclick="showPage('sig',this)">
+    <span class="ni">📡</span><span class="nl">الإشارات</span>
+  </div>
+  <div class="nav-btn" onclick="showPage('up',this)">
+    <span class="ni">📁</span><span class="nl">رفع فريم</span>
+  </div>
+</div>
+
+<script>
+var CANDLES = [{"t": 1778940660, "dt": "05/16 14:11", "o": 2173.23, "h": 2173.23, "l": 2172.88, "c": 2173.14, "vt_te": 2181.172, "vt_tm": 2180.404, "vt_t": 2179.579, "vt_b": 2171.616, "vt_bm": 2170.892, "vt_be": 2170.024, "ft": 2175.972, "ft_b": 2177.817, "sb1": 2175.048, "sb2": 2174.813, "lr": 2173.017, "sl": 2174.706, "vol": 0.2571}, {"t": 1778940720, "dt": "05/16 14:12", "o": 2173.32, "h": 2174.0, "l": 2173.32, "c": 2173.5, "vt_te": 2181.115, "vt_tm": 2180.422, "vt_t": 2179.524, "vt_b": 2171.569, "vt_bm": 2170.912, "vt_be": 2169.978, "ft": 2175.897, "ft_b": 2177.742, "sb1": 2174.903, "sb2": 2174.678, "lr": 2173.104, "sl": 2174.56, "vol": 0.2647}, {"t": 1778940780, "dt": "05/16 14:13", "o": 2173.59, "h": 2173.85, "l": 2173.45, "c": 2173.81, "vt_te": 2181.049, "vt_tm": 2180.434, "vt_t": 2179.461, "vt_b": 2171.52, "vt_bm": 2170.922, "vt_be": 2169.932, "ft": 2175.817, "ft_b": 2177.657, "sb1": 2174.822, "sb2": 2174.606, "lr": 2173.358, "sl": 2174.451, "vol": 0.5499}, {"t": 1778940840, "dt": "05/16 14:14", "o": 2173.81, "h": 2174.32, "l": 2173.81, "c": 2174.32, "vt_te": 2180.976, "vt_tm": 2180.439, "vt_t": 2179.393, "vt_b": 2171.474, "vt_bm": 2170.923, "vt_be": 2169.89, "ft": 2175.741, "ft_b": 2177.576, "sb1": 2174.741, "sb2": 2174.533, "lr": 2173.76, "sl": 2174.388, "vol": 0.9998}, {"t": 1778940900, "dt": "05/16 14:15", "o": 2174.32, "h": 2174.5, "l": 2174.12, "c": 2174.17, "vt_te": 2180.901, "vt_tm": 2180.435, "vt_t": 2179.323, "vt_b": 2171.429, "vt_bm": 2170.915, "vt_be": 2169.851, "ft": 2175.667, "ft_b": 2177.497, "sb1": 2174.672, "sb2": 2174.471, "lr": 2173.908, "sl": 2174.344, "vol": 0.3946}, {"t": 1778940960, "dt": "05/16 14:16", "o": 2174.17, "h": 2174.17, "l": 2173.29, "c": 2173.89, "vt_te": 2180.828, "vt_tm": 2180.423, "vt_t": 2179.255, "vt_b": 2171.386, "vt_bm": 2170.899, "vt_be": 2169.813, "ft": 2175.599, "ft_b": 2177.429, "sb1": 2174.603, "sb2": 2174.41, "lr": 2173.962, "sl": 2174.309, "vol": 0.3181}, {"t": 1778941020, "dt": "05/16 14:17", "o": 2173.88, "h": 2174.01, "l": 2173.79, "c": 2174.01, "vt_te": 2180.755, "vt_tm": 2180.401, "vt_t": 2179.187, "vt_b": 2171.347, "vt_bm": 2170.875, "vt_be": 2169.779, "ft": 2175.529, "ft_b": 2177.351, "sb1": 2174.534, "sb2": 2174.348, "lr": 2174.013, "sl": 2174.283, "vol": 0.5906}, {"t": 1778941080, "dt": "05/16 14:18", "o": 2174.0, "h": 2174.73, "l": 2173.94, "c": 2174.65, "vt_te": 2180.685, "vt_tm": 2180.37, "vt_t": 2179.123, "vt_b": 2171.312, "vt_bm": 2170.844, "vt_be": 2169.75, "ft": 2175.467, "ft_b": 2177.288, "sb1": 2174.498, "sb2": 2174.315, "lr": 2174.26, "sl": 2174.28, "vol": 0.8227}, {"t": 1778941140, "dt": "05/16 14:19", "o": 2174.69, "h": 2174.9, "l": 2174.28, "c": 2174.65, "vt_te": 2180.619, "vt_tm": 2180.33, "vt_t": 2179.063, "vt_b": 2171.281, "vt_bm": 2170.808, "vt_be": 2169.724, "ft": 2175.411, "ft_b": 2177.229, "sb1": 2174.498, "sb2": 2174.315, "lr": 2174.586, "sl": 2174.308, "vol": 0.0645, "sb": 1}, {"t": 1778941200, "dt": "05/16 14:20", "o": 2174.65, "h": 2174.91, "l": 2174.64, "c": 2174.68, "vt_te": 2180.559, "vt_tm": 2180.282, "vt_t": 2179.008, "vt_b": 2171.255, "vt_bm": 2170.768, "vt_be": 2169.704, "ft": 2175.358, "ft_b": 2177.17, "sb1": 2174.498, "sb2": 2174.315, "lr": 2174.759, "sl": 2174.349, "vol": 0.1111}, {"t": 1778941260, "dt": "05/16 14:21", "o": 2174.69, "h": 2175.17, "l": 2174.69, "c": 2175.11, "vt_te": 2180.502, "vt_tm": 2180.228, "vt_t": 2178.957, "vt_b": 2171.235, "vt_bm": 2170.726, "vt_be": 2169.691, "ft": 2175.315, "ft_b": 2177.122, "sb1": 2174.414, "sb2": 2174.273, "lr": 2174.975, "sl": 2174.406, "vol": 0.8748}, {"t": 1778941320, "dt": "05/16 14:22", "o": 2175.11, "h": 2175.11, "l": 2174.79, "c": 2174.79, "vt_te": 2180.448, "vt_tm": 2180.168, "vt_t": 2178.91, "vt_b": 2171.222, "vt_bm": 2170.683, "vt_be": 2169.684, "ft": 2175.277, "ft_b": 2177.079, "sb1": 2174.329, "sb2": 2174.23, "lr": 2174.982, "sl": 2174.458, "vol": 0.9997}, {"t": 1778941380, "dt": "05/16 14:23", "o": 2174.82, "h": 2174.91, "l": 2174.47, "c": 2174.53, "vt_te": 2180.398, "vt_tm": 2180.104, "vt_t": 2178.867, "vt_b": 2171.214, "vt_bm": 2170.639, "vt_be": 2169.683, "ft": 2175.244, "ft_b": 2177.041, "sb1": 2174.245, "sb2": 2174.188, "lr": 2174.897, "sl": 2174.498, "vol": 0.6589}, {"t": 1778941440, "dt": "05/16 14:24", "o": 2174.82, "h": 2176.16, "l": 2174.54, "c": 2176.13, "vt_te": 2180.358, "vt_tm": 2180.037, "vt_t": 2178.833, "vt_b": 2171.208, "vt_bm": 2170.597, "vt_be": 2169.683, "ft": 2175.228, "ft_b": 2177.033, "sb1": 2174.227, "sb2": 2174.218, "lr": 2175.331, "sl": 2174.574, "vol": 0.8086}, {"t": 1778941500, "dt": "05/16 14:25", "o": 2176.17, "h": 2177.13, "l": 2176.15, "c": 2177.0, "vt_te": 2180.331, "vt_tm": 2179.97, "vt_t": 2178.81, "vt_b": 2171.205, "vt_bm": 2170.558, "vt_be": 2169.684, "ft": 2175.224, "ft_b": 2177.03, "sb1": 2174.341, "sb2": 2174.379, "lr": 2176.029, "sl": 2174.706, "vol": 0.8469}, {"t": 1778941560, "dt": "05/16 14:26", "o": 2176.99, "h": 2176.99, "l": 2176.25, "c": 2176.48, "vt_te": 2180.316, "vt_tm": 2179.904, "vt_t": 2178.798, "vt_b": 2171.21, "vt_bm": 2170.522, "vt_be": 2169.692, "ft": 2175.233, "ft_b": 2177.037, "sb1": 2174.455, "sb2": 2174.54, "lr": 2176.412, "sl": 2174.861, "vol": 0.6891}, {"t": 1778941620, "dt": "05/16 14:27", "o": 2176.48, "h": 2176.48, "l": 2176.06, "c": 2176.13, "vt_te": 2180.309, "vt_tm": 2179.84, "vt_t": 2178.794, "vt_b": 2171.221, "vt_bm": 2170.49, "vt_be": 2169.707, "ft": 2175.248, "ft_b": 2177.047, "sb1": 2174.569, "sb2": 2174.702, "lr": 2176.528, "sl": 2175.013, "vol": 0.8331}, {"t": 1778941680, "dt": "05/16 14:28", "o": 2176.13, "h": 2176.17, "l": 2175.5, "c": 2175.8, "vt_te": 2180.308, "vt_tm": 2179.779, "vt_t": 2178.796, "vt_b": 2171.238, "vt_bm": 2170.462, "vt_be": 2169.726, "ft": 2175.27, "ft_b": 2177.067, "sb1": 2174.684, "sb2": 2174.863, "lr": 2176.459, "sl": 2175.144, "vol": 0.4925}, {"t": 1778941740, "dt": "05/16 14:29", "o": 2175.8, "h": 2175.81, "l": 2175.62, "c": 2175.74, "vt_te": 2180.31, "vt_tm": 2179.723, "vt_t": 2178.802, "vt_b": 2171.26, "vt_bm": 2170.439, "vt_be": 2169.752, "ft": 2175.291, "ft_b": 2177.081, "sb1": 2174.882, "sb2": 2175.067, "lr": 2176.405, "sl": 2175.259, "vol": 0.3156}, {"t": 1778941800, "dt": "05/16 14:30", "o": 2175.82, "h": 2176.88, "l": 2175.82, "c": 2176.77, "vt_te": 2180.318, "vt_tm": 2179.672, "vt_t": 2178.812, "vt_b": 2171.286, "vt_bm": 2170.421, "vt_be": 2169.781, "ft": 2175.326, "ft_b": 2177.118, "sb1": 2175.081, "sb2": 2175.271, "lr": 2176.63, "sl": 2175.384, "vol": 0.8961}, {"t": 1778941860, "dt": "05/16 14:31", "o": 2176.72, "h": 2177.49, "l": 2176.68, "c": 2177.46, "vt_te": 2180.334, "vt_tm": 2179.628, "vt_t": 2178.831, "vt_b": 2171.315, "vt_bm": 2170.409, "vt_be": 2169.812, "ft": 2174.653, "ft_b": 2172.861, "sb1": 2175.336, "sb2": 2175.529, "lr": 2176.984, "sl": 2175.529, "vol": 0.9135}, {"t": 1778941920, "dt": "05/16 14:32", "o": 2177.4, "h": 2177.4, "l": 2176.84, "c": 2177.32, "vt_te": 2180.358, "vt_tm": 2179.591, "vt_t": 2178.856, "vt_b": 2171.35, "vt_bm": 2170.402, "vt_be": 2169.849, "ft": 2174.705, "ft_b": 2172.917, "sb1": 2175.525, "sb2": 2175.716, "lr": 2177.245, "sl": 2175.685, "vol": 0.1428}, {"t": 1778941980, "dt": "05/16 14:33", "o": 2177.33, "h": 2178.03, "l": 2177.32, "c": 2178.03, "vt_te": 2180.388, "vt_tm": 2179.561, "vt_t": 2178.889, "vt_b": 2171.391, "vt_bm": 2170.4, "vt_be": 2169.892, "ft": 2174.768, "ft_b": 2172.981, "sb1": 2175.654, "sb2": 2175.844, "lr": 2177.573, "sl": 2175.857, "vol": 0.9858}, {"t": 1778942040, "dt": "05/16 14:34", "o": 2177.98, "h": 2178.73, "l": 2177.95, "c": 2178.15, "vt_te": 2180.427, "vt_tm": 2179.539, "vt_t": 2178.929, "vt_b": 2171.439, "vt_bm": 2170.405, "vt_be": 2169.94, "ft": 2174.842, "ft_b": 2173.056, "sb1": 2175.845, "sb2": 2176.036, "lr": 2177.745, "sl": 2176.028, "vol": 0.2179}, {"t": 1778942100, "dt": "05/16 14:35", "o": 2178.23, "h": 2178.72, "l": 2177.74, "c": 2177.74, "vt_te": 2180.475, "vt_tm": 2179.525, "vt_t": 2178.978, "vt_b": 2171.492, "vt_bm": 2170.414, "vt_be": 2169.995, "ft": 2174.922, "ft_b": 2173.135, "sb1": 2176.036, "sb2": 2176.228, "lr": 2177.913, "sl": 2176.2, "vol": 0.4999}, {"t": 1778942160, "dt": "05/16 14:36", "o": 2177.67, "h": 2177.67, "l": 2177.03, "c": 2177.05, "vt_te": 2180.529, "vt_tm": 2179.518, "vt_t": 2179.032, "vt_b": 2171.549, "vt_bm": 2170.43, "vt_be": 2170.053, "ft": 2175.007, "ft_b": 2173.222, "sb1": 2176.227, "sb2": 2176.42, "lr": 2177.946, "sl": 2176.358, "vol": 0.9686}, {"t": 1778942220, "dt": "05/16 14:37", "o": 2177.04, "h": 2178.11, "l": 2177.04, "c": 2178.07, "vt_te": 2180.584, "vt_tm": 2179.52, "vt_t": 2179.089, "vt_b": 2171.612, "vt_bm": 2170.451, "vt_be": 2170.117, "ft": 2175.091, "ft_b": 2173.304, "sb1": 2176.418, "sb2": 2176.612, "lr": 2178.207, "sl": 2176.526, "vol": 0.9625}, {"t": 1778942280, "dt": "05/16 14:38", "o": 2178.07, "h": 2178.1, "l": 2177.91, "c": 2178.03, "vt_te": 2180.64, "vt_tm": 2179.529, "vt_t": 2179.147, "vt_b": 2171.679, "vt_bm": 2170.477, "vt_be": 2170.185, "ft": 2175.188, "ft_b": 2173.408, "sb1": 2176.609, "sb2": 2176.803, "lr": 2178.319, "sl": 2176.689, "vol": 0.2104}, {"t": 1778942340, "dt": "05/16 14:39", "o": 2178.0, "h": 2178.0, "l": 2177.74, "c": 2177.8, "vt_te": 2180.695, "vt_tm": 2179.546, "vt_t": 2179.204, "vt_b": 2171.75, "vt_bm": 2170.509, "vt_be": 2170.259, "ft": 2175.286, "ft_b": 2173.512, "sb1": 2176.743, "sb2": 2176.94, "lr": 2178.212, "sl": 2176.828, "vol": 0.7689}, {"t": 1778942400, "dt": "05/16 14:40", "o": 2177.78, "h": 2178.5, "l": 2177.75, "c": 2178.36, "vt_te": 2180.752, "vt_tm": 2179.571, "vt_t": 2179.264, "vt_b": 2171.824, "vt_bm": 2170.547, "vt_be": 2170.336, "ft": 2175.382, "ft_b": 2173.61, "sb1": 2176.878, "sb2": 2177.077, "lr": 2178.181, "sl": 2176.951, "vol": 0.7732}, {"t": 1778942460, "dt": "05/16 14:41", "o": 2178.36, "h": 2179.2, "l": 2178.36, "c": 2179.19, "vt_te": 2180.813, "vt_tm": 2179.602, "vt_t": 2179.328, "vt_b": 2171.902, "vt_bm": 2170.591, "vt_be": 2170.416, "ft": 2175.485, "ft_b": 2173.713, "sb1": 2177.019, "sb2": 2177.219, "lr": 2178.482, "sl": 2177.09, "vol": 0.988}, {"t": 1778942520, "dt": "05/16 14:42", "o": 2179.19, "h": 2179.56, "l": 2179.19, "c": 2179.42, "vt_te": 2180.879, "vt_tm": 2179.64, "vt_t": 2179.397, "vt_b": 2171.984, "vt_bm": 2170.64, "vt_be": 2170.501, "ft": 2175.6, "ft_b": 2173.833, "sb1": 2177.164, "sb2": 2177.359, "lr": 2178.872, "sl": 2177.252, "vol": 0.6215}, {"t": 1778942580, "dt": "05/16 14:43", "o": 2179.43, "h": 2181.23, "l": 2179.42, "c": 2181.23, "vt_te": 2180.957, "vt_tm": 2179.683, "vt_t": 2179.476, "vt_b": 2172.069, "vt_bm": 2170.695, "vt_be": 2170.588, "ft": 2175.718, "ft_b": 2173.942, "sb1": 2177.441, "sb2": 2177.64, "lr": 2179.724, "sl": 2177.477, "vol": 0.9944}, {"t": 1778942640, "dt": "05/16 14:44", "o": 2181.39, "h": 2181.65, "l": 2181.38, "c": 2181.62, "vt_te": 2181.047, "vt_tm": 2179.733, "vt_t": 2179.566, "vt_b": 2172.162, "vt_bm": 2170.755, "vt_be": 2170.681, "ft": 2175.865, "ft_b": 2174.094, "sb1": 2177.835, "sb2": 2178.031, "lr": 2180.65, "sl": 2177.765, "vol": 0.8515}, {"t": 1778942700, "dt": "05/16 14:45", "o": 2181.63, "h": 2183.57, "l": 2181.57, "c": 2183.54, "vt_te": 2181.161, "vt_tm": 2179.787, "vt_t": 2179.677, "vt_b": 2172.258, "vt_bm": 2170.82, "vt_be": 2170.775, "ft": 2176.023, "ft_b": 2174.241, "sb1": 2178.374, "sb2": 2178.577, "lr": 2182.047, "sl": 2178.155, "vol": 0.955}, {"t": 1778942760, "dt": "05/16 14:46", "o": 2183.58, "h": 2186.72, "l": 2181.38, "c": 2181.46, "vt_te": 2181.316, "vt_tm": 2179.847, "vt_t": 2179.822, "vt_b": 2172.354, "vt_bm": 2170.89, "vt_be": 2170.861, "ft": 2176.173, "ft_b": 2174.346, "sb1": 2178.958, "sb2": 2179.208, "lr": 2182.462, "sl": 2178.546, "vol": 0.397}, {"t": 1778942820, "dt": "05/16 14:47", "o": 2181.5, "h": 2181.6, "l": 2177.98, "c": 2177.98, "vt_te": 2181.51, "vt_tm": 2179.999, "vt_t": 2179.999, "vt_b": 2172.443, "vt_bm": 2170.965, "vt_be": 2170.932, "ft": 2176.33, "ft_b": 2174.476, "sb1": 2179.606, "sb2": 2179.773, "lr": 2181.475, "sl": 2178.812, "vol": 0.9723, "svs": 1}, {"t": 1778942880, "dt": "05/16 14:48", "o": 2177.98, "h": 2180.1, "l": 2177.8, "c": 2180.05, "vt_te": 2181.727, "vt_tm": 2180.193, "vt_t": 2180.193, "vt_b": 2172.526, "vt_bm": 2171.045, "vt_be": 2170.992, "ft": 2176.487, "ft_b": 2174.62, "sb1": 2180.253, "sb2": 2180.333, "lr": 2181.29, "sl": 2179.038, "vol": 0.9}, {"t": 1778942940, "dt": "05/16 14:49", "o": 2180.07, "h": 2180.26, "l": 2179.64, "c": 2180.02, "vt_te": 2181.95, "vt_tm": 2180.393, "vt_t": 2180.393, "vt_b": 2172.607, "vt_bm": 2171.128, "vt_be": 2171.05, "ft": 2176.656, "ft_b": 2174.792, "sb1": 2180.819, "sb2": 2180.816, "lr": 2180.998, "sl": 2179.216, "vol": 0.0806}, {"t": 1778943000, "dt": "05/16 14:50", "o": 2180.07, "h": 2180.11, "l": 2179.1, "c": 2179.1, "vt_te": 2182.175, "vt_tm": 2180.594, "vt_t": 2180.594, "vt_b": 2172.69, "vt_bm": 2171.215, "vt_be": 2171.11, "ft": 2176.814, "ft_b": 2174.949, "sb1": 2181.32, "sb2": 2181.236, "lr": 2180.281, "sl": 2179.313, "vol": 0.9603}, {"t": 1778943060, "dt": "05/16 14:51", "o": 2179.25, "h": 2179.44, "l": 2178.61, "c": 2179.44, "vt_te": 2182.397, "vt_tm": 2180.793, "vt_t": 2180.793, "vt_b": 2172.773, "vt_bm": 2171.304, "vt_be": 2171.169, "ft": 2176.964, "ft_b": 2175.1, "sb1": 2181.653, "sb2": 2181.482, "lr": 2179.715, "sl": 2179.349, "vol": 0.2289}, {"t": 1778943120, "dt": "05/16 14:52", "o": 2179.33, "h": 2179.41, "l": 2179.1, "c": 2179.1, "vt_te": 2182.611, "vt_tm": 2180.985, "vt_t": 2180.985, "vt_b": 2172.855, "vt_bm": 2171.395, "vt_be": 2171.229, "ft": 2177.108, "ft_b": 2175.25, "sb1": 2181.846, "sb2": 2181.599, "lr": 2179.143, "sl": 2179.331, "vol": 0.7417, "ss": 1}, {"t": 1778943180, "dt": "05/16 14:53", "o": 2179.05, "h": 2179.05, "l": 2177.59, "c": 2177.59, "vt_te": 2182.814, "vt_tm": 2181.167, "vt_t": 2181.167, "vt_b": 2172.932, "vt_bm": 2171.487, "vt_be": 2171.285, "ft": 2177.227, "ft_b": 2175.363, "sb1": 2181.772, "sb2": 2181.449, "lr": 2178.136, "sl": 2179.222, "vol": 0.9999}, {"t": 1778943240, "dt": "05/16 14:54", "o": 2177.63, "h": 2177.78, "l": 2177.42, "c": 2177.43, "vt_te": 2182.999, "vt_tm": 2181.333, "vt_t": 2181.333, "vt_b": 2173.002, "vt_bm": 2171.579, "vt_be": 2171.336, "ft": 2177.335, "ft_b": 2175.476, "sb1": 2181.568, "sb2": 2181.137, "lr": 2177.491, "sl": 2179.065, "vol": 0.5554}, {"t": 1778943300, "dt": "05/16 14:55", "o": 2177.43, "h": 2178.05, "l": 2177.43, "c": 2178.03, "vt_te": 2183.162, "vt_tm": 2181.479, "vt_t": 2181.479, "vt_b": 2173.065, "vt_bm": 2171.672, "vt_be": 2171.382, "ft": 2177.424, "ft_b": 2175.569, "sb1": 2181.298, "sb2": 2180.89, "lr": 2177.28, "sl": 2178.902, "vol": 0.9676}, {"t": 1778943360, "dt": "05/16 14:56", "o": 2178.07, "h": 2179.92, "l": 2178.07, "c": 2179.51, "vt_te": 2183.305, "vt_tm": 2181.607, "vt_t": 2181.607, "vt_b": 2173.12, "vt_bm": 2171.764, "vt_be": 2171.422, "ft": 2177.496, "ft_b": 2175.631, "sb1": 2181.031, "sb2": 2180.647, "lr": 2178.052, "sl": 2178.825, "vol": 0.7783}, {"t": 1778943420, "dt": "05/16 14:57", "o": 2179.4, "h": 2179.4, "l": 2178.96, "c": 2178.97, "vt_te": 2183.428, "vt_tm": 2181.719, "vt_t": 2181.719, "vt_b": 2173.169, "vt_bm": 2171.854, "vt_be": 2171.459, "ft": 2177.577, "ft_b": 2175.715, "sb1": 2180.764, "sb2": 2180.405, "lr": 2178.458, "sl": 2178.792, "vol": 0.9771}, {"t": 1778943480, "dt": "05/16 14:58", "o": 2178.92, "h": 2179.11, "l": 2178.85, "c": 2179.11, "vt_te": 2183.527, "vt_tm": 2181.809, "vt_t": 2181.809, "vt_b": 2173.219, "vt_bm": 2171.942, "vt_be": 2171.501, "ft": 2177.655, "ft_b": 2175.8, "sb1": 2180.497, "sb2": 2180.163, "lr": 2178.388, "sl": 2178.755, "vol": 0.7305}, {"t": 1778943540, "dt": "05/16 14:59", "o": 2179.11, "h": 2179.22, "l": 2179.07, "c": 2179.09, "vt_te": 2183.596, "vt_tm": 2181.875, "vt_t": 2181.875, "vt_b": 2173.27, "vt_bm": 2172.027, "vt_be": 2171.55, "ft": 2177.73, "ft_b": 2175.883, "sb1": 2180.267, "sb2": 2179.953, "lr": 2178.637, "sl": 2178.744, "vol": 0.1332}, {"t": 1778943600, "dt": "05/16 15:00", "o": 2178.98, "h": 2179.55, "l": 2178.79, "c": 2179.55, "vt_te": 2183.643, "vt_tm": 2181.924, "vt_t": 2181.924, "vt_b": 2173.325, "vt_bm": 2172.109, "vt_be": 2171.605, "ft": 2177.798, "ft_b": 2175.953, "sb1": 2180.059, "sb2": 2179.764, "lr": 2179.071, "sl": 2178.774, "vol": 0.7499, "sb": 1}, {"t": 1778943660, "dt": "05/16 15:01", "o": 2179.59, "h": 2180.34, "l": 2179.57, "c": 2180.32, "vt_te": 2183.681, "vt_tm": 2181.964, "vt_t": 2181.964, "vt_b": 2173.38, "vt_bm": 2172.187, "vt_be": 2171.663, "ft": 2177.868, "ft_b": 2176.024, "sb1": 2179.754, "sb2": 2179.532, "lr": 2179.604, "sl": 2178.849, "vol": 0.9479}, {"t": 1778943720, "dt": "05/16 15:02", "o": 2180.29, "h": 2182.39, "l": 2180.29, "c": 2182.23, "vt_te": 2183.725, "vt_tm": 2182.133, "vt_t": 2182.01, "vt_b": 2173.435, "vt_bm": 2172.262, "vt_be": 2171.72, "ft": 2177.939, "ft_b": 2176.083, "sb1": 2179.708, "sb2": 2179.561, "lr": 2180.75, "sl": 2179.022, "vol": 0.9238}, {"t": 1778943780, "dt": "05/16 15:03", "o": 2182.14, "h": 2182.14, "l": 2181.42, "c": 2181.42, "vt_te": 2183.778, "vt_tm": 2182.298, "vt_t": 2182.063, "vt_b": 2173.493, "vt_bm": 2172.333, "vt_be": 2171.778, "ft": 2178.033, "ft_b": 2176.178, "sb1": 2179.671, "sb2": 2179.598, "lr": 2181.451, "sl": 2179.243, "vol": 0.9999, "svs": 1}, {"t": 1778943840, "dt": "05/16 15:04", "o": 2181.44, "h": 2181.66, "l": 2181.33, "c": 2181.51, "vt_te": 2183.836, "vt_tm": 2182.448, "vt_t": 2182.123, "vt_b": 2173.558, "vt_bm": 2172.402, "vt_be": 2171.845, "ft": 2178.138, "ft_b": 2176.289, "sb1": 2179.633, "sb2": 2179.635, "lr": 2181.8, "sl": 2179.475, "vol": 0.2121}, {"t": 1778943900, "dt": "05/16 15:05", "o": 2181.51, "h": 2181.61, "l": 2180.42, "c": 2180.42, "vt_te": 2183.901, "vt_tm": 2182.582, "vt_t": 2182.189, "vt_b": 2173.63, "vt_bm": 2172.467, "vt_be": 2171.918, "ft": 2178.238, "ft_b": 2176.387, "sb1": 2179.596, "sb2": 2179.672, "lr": 2181.595, "sl": 2179.668, "vol": 0.9159}, {"t": 1778943960, "dt": "05/16 15:06", "o": 2180.47, "h": 2180.48, "l": 2179.82, "c": 2180.09, "vt_te": 2183.97, "vt_tm": 2182.701, "vt_t": 2182.259, "vt_b": 2173.705, "vt_bm": 2172.531, "vt_be": 2171.994, "ft": 2178.337, "ft_b": 2176.489, "sb1": 2179.558, "sb2": 2179.709, "lr": 2181.258, "sl": 2179.813, "vol": 0.5757}, {"t": 1778944020, "dt": "05/16 15:07", "o": 2179.95, "h": 2180.04, "l": 2179.33, "c": 2179.48, "vt_te": 2184.041, "vt_tm": 2182.806, "vt_t": 2182.331, "vt_b": 2173.783, "vt_bm": 2172.593, "vt_be": 2172.073, "ft": 2178.428, "ft_b": 2176.581, "sb1": 2179.521, "sb2": 2179.745, "lr": 2180.903, "sl": 2179.912, "vol": 0.6619}, {"t": 1778944080, "dt": "05/16 15:08", "o": 2179.43, "h": 2179.43, "l": 2179.15, "c": 2179.21, "vt_te": 2184.109, "vt_tm": 2182.898, "vt_t": 2182.401, "vt_b": 2173.861, "vt_bm": 2172.655, "vt_be": 2172.153, "ft": 2178.512, "ft_b": 2176.671, "sb1": 2179.649, "sb2": 2179.884, "lr": 2180.365, "sl": 2179.953, "vol": 0.7854}, {"t": 1778944140, "dt": "05/16 15:09", "o": 2179.27, "h": 2180.07, "l": 2179.26, "c": 2179.93, "vt_te": 2184.174, "vt_tm": 2182.981, "vt_t": 2182.468, "vt_b": 2173.94, "vt_bm": 2172.718, "vt_be": 2172.234, "ft": 2178.583, "ft_b": 2176.743, "sb1": 2179.996, "sb2": 2180.175, "lr": 2180.07, "sl": 2179.964, "vol": 0.8147}, {"t": 1778944200, "dt": "05/16 15:10", "o": 2179.93, "h": 2179.93, "l": 2178.94, "c": 2178.94, "vt_te": 2184.237, "vt_tm": 2183.057, "vt_t": 2182.533, "vt_b": 2174.014, "vt_bm": 2172.782, "vt_be": 2172.311, "ft": 2178.645, "ft_b": 2176.804, "sb1": 2180.168, "sb2": 2180.279, "lr": 2179.42, "sl": 2179.914, "vol": 0.9999, "ss": 1}, {"t": 1778944260, "dt": "05/16 15:11", "o": 2179.01, "h": 2179.01, "l": 2177.56, "c": 2177.71, "vt_te": 2184.298, "vt_tm": 2183.127, "vt_t": 2182.595, "vt_b": 2174.08, "vt_bm": 2172.848, "vt_be": 2172.378, "ft": 2178.688, "ft_b": 2176.842, "sb1": 2180.198, "sb2": 2180.237, "lr": 2178.468, "sl": 2179.783, "vol": 0.8965}, {"t": 1778944320, "dt": "05/16 15:12", "o": 2177.8, "h": 2178.62, "l": 2177.76, "c": 2178.31, "vt_te": 2184.355, "vt_tm": 2183.194, "vt_t": 2182.652, "vt_b": 2174.136, "vt_bm": 2172.917, "vt_be": 2172.433, "ft": 2178.719, "ft_b": 2176.873, "sb1": 2180.228, "sb2": 2180.196, "lr": 2177.931, "sl": 2179.614, "vol": 0.593}, {"t": 1778944380, "dt": "05/16 15:13", "o": 2178.26, "h": 2178.47, "l": 2178.07, "c": 2178.43, "vt_te": 2184.402, "vt_tm": 2183.261, "vt_t": 2182.699, "vt_b": 2174.184, "vt_bm": 2172.988, "vt_be": 2172.481, "ft": 2178.744, "ft_b": 2176.903, "sb1": 2180.258, "sb2": 2180.154, "lr": 2177.871, "sl": 2179.456, "vol": 0.4249}, {"t": 1778944440, "dt": "05/16 15:14", "o": 2178.47, "h": 2178.47, "l": 2178.16, "c": 2178.27, "vt_te": 2184.437, "vt_tm": 2183.327, "vt_t": 2182.735, "vt_b": 2174.226, "vt_bm": 2173.061, "vt_be": 2172.524, "ft": 2178.761, "ft_b": 2176.926, "sb1": 2180.283, "sb2": 2180.108, "lr": 2177.786, "sl": 2179.304, "vol": 0.645}, {"t": 1778944500, "dt": "05/16 15:15", "o": 2178.3, "h": 2179.1, "l": 2178.25, "c": 2179.07, "vt_te": 2184.459, "vt_tm": 2183.393, "vt_t": 2182.76, "vt_b": 2174.262, "vt_bm": 2173.135, "vt_be": 2172.562, "ft": 2178.767, "ft_b": 2176.933, "sb1": 2180.307, "sb2": 2180.062, "lr": 2178.115, "sl": 2179.196, "vol": 0.9058}, {"t": 1778944560, "dt": "05/16 15:16", "o": 2179.0, "h": 2179.22, "l": 2178.91, "c": 2178.91, "vt_te": 2184.471, "vt_tm": 2183.46, "vt_t": 2182.775, "vt_b": 2174.292, "vt_bm": 2173.209, "vt_be": 2172.596, "ft": 2178.776, "ft_b": 2176.948, "sb1": 2180.166, "sb2": 2179.914, "lr": 2178.305, "sl": 2179.115, "vol": 0.2902}, {"t": 1778944620, "dt": "05/16 15:17", "o": 2178.86, "h": 2178.86, "l": 2177.53, "c": 2177.76, "vt_te": 2184.477, "vt_tm": 2183.525, "vt_t": 2182.783, "vt_b": 2174.315, "vt_bm": 2173.282, "vt_be": 2172.621, "ft": 2178.769, "ft_b": 2176.936, "sb1": 2179.999, "sb2": 2179.743, "lr": 2178.138, "sl": 2179.026, "vol": 0.827}, {"t": 1778944680, "dt": "05/16 15:18", "o": 2177.41, "h": 2177.86, "l": 2176.92, "c": 2177.86, "vt_te": 2184.478, "vt_tm": 2183.588, "vt_t": 2182.786, "vt_b": 2174.328, "vt_bm": 2173.352, "vt_be": 2172.636, "ft": 2178.756, "ft_b": 2176.924, "sb1": 2179.774, "sb2": 2179.515, "lr": 2177.998, "sl": 2178.933, "vol": 0.4787}, {"t": 1778944740, "dt": "05/16 15:19", "o": 2177.76, "h": 2177.92, "l": 2177.72, "c": 2177.91, "vt_te": 2184.471, "vt_tm": 2183.647, "vt_t": 2182.781, "vt_b": 2174.335, "vt_bm": 2173.419, "vt_be": 2172.646, "ft": 2178.742, "ft_b": 2176.917, "sb1": 2179.681, "sb2": 2179.423, "lr": 2177.899, "sl": 2178.839, "vol": 0.7496}, {"t": 1778944800, "dt": "05/16 15:20", "o": 2177.91, "h": 2178.01, "l": 2177.76, "c": 2177.79, "vt_te": 2184.454, "vt_tm": 2183.7, "vt_t": 2182.769, "vt_b": 2174.34, "vt_bm": 2173.481, "vt_be": 2172.654, "ft": 2178.722, "ft_b": 2176.902, "sb1": 2179.588, "sb2": 2179.332, "lr": 2177.951, "sl": 2178.758, "vol": 0.4798}, {"t": 1778944860, "dt": "05/16 15:21", "o": 2177.64, "h": 2177.64, "l": 2176.33, "c": 2176.33, "vt_te": 2184.434, "vt_tm": 2183.747, "vt_t": 2182.751, "vt_b": 2174.338, "vt_bm": 2173.537, "vt_be": 2172.656, "ft": 2179.391, "ft_b": 2181.215, "sb1": 2179.389, "sb2": 2179.138, "lr": 2177.456, "sl": 2178.64, "vol": 0.9999}, {"t": 1778944920, "dt": "05/16 15:22", "o": 2176.34, "h": 2176.94, "l": 2176.33, "c": 2176.77, "vt_te": 2184.408, "vt_tm": 2183.787, "vt_t": 2182.729, "vt_b": 2174.33, "vt_bm": 2173.587, "vt_be": 2172.65, "ft": 2179.342, "ft_b": 2181.164, "sb1": 2179.181, "sb2": 2178.936, "lr": 2176.996, "sl": 2178.49, "vol": 0.7048}, {"t": 1778944980, "dt": "05/16 15:23", "o": 2176.77, "h": 2176.77, "l": 2175.92, "c": 2176.52, "vt_te": 2184.376, "vt_tm": 2183.819, "vt_t": 2182.699, "vt_b": 2174.315, "vt_bm": 2173.63, "vt_be": 2172.638, "ft": 2179.287, "ft_b": 2181.108, "sb1": 2178.939, "sb2": 2178.698, "lr": 2176.608, "sl": 2178.319, "vol": 0.2941}, {"t": 1778945040, "dt": "05/16 15:24", "o": 2176.52, "h": 2177.24, "l": 2176.52, "c": 2177.23, "vt_te": 2184.338, "vt_tm": 2183.843, "vt_t": 2182.664, "vt_b": 2174.295, "vt_bm": 2173.665, "vt_be": 2172.621, "ft": 2179.224, "ft_b": 2181.043, "sb1": 2178.696, "sb2": 2178.459, "lr": 2176.55, "sl": 2178.158, "vol": 0.986}, {"t": 1778945100, "dt": "05/16 15:25", "o": 2177.29, "h": 2178.34, "l": 2177.29, "c": 2178.34, "vt_te": 2184.298, "vt_tm": 2183.858, "vt_t": 2182.627, "vt_b": 2174.272, "vt_bm": 2173.693, "vt_be": 2172.601, "ft": 2179.166, "ft_b": 2180.988, "sb1": 2178.288, "sb2": 2178.108, "lr": 2176.87, "sl": 2178.041, "vol": 0.9999}, {"t": 1778945160, "dt": "05/16 15:26", "o": 2178.32, "h": 2178.46, "l": 2178.3, "c": 2178.46, "vt_te": 2184.259, "vt_tm": 2183.865, "vt_t": 2182.591, "vt_b": 2174.25, "vt_bm": 2173.713, "vt_be": 2172.582, "ft": 2179.108, "ft_b": 2180.922, "sb1": 2178.005, "sb2": 2177.879, "lr": 2177.37, "sl": 2177.98, "vol": 0.8745}, {"t": 1778945220, "dt": "05/16 15:27", "o": 2178.43, "h": 2178.48, "l": 2178.14, "c": 2178.16, "vt_te": 2184.219, "vt_tm": 2183.864, "vt_t": 2182.554, "vt_b": 2174.231, "vt_bm": 2173.727, "vt_be": 2172.566, "ft": 2179.057, "ft_b": 2180.865, "sb1": 2177.723, "sb2": 2177.651, "lr": 2177.774, "sl": 2177.961, "vol": 0.7939}, {"t": 1778945280, "dt": "05/16 15:28", "o": 2178.1, "h": 2178.1, "l": 2177.87, "c": 2177.87, "vt_te": 2184.177, "vt_tm": 2183.855, "vt_t": 2182.516, "vt_b": 2174.215, "vt_bm": 2173.734, "vt_be": 2172.555, "ft": 2179.009, "ft_b": 2180.811, "sb1": 2177.441, "sb2": 2177.423, "lr": 2177.91, "sl": 2177.957, "vol": 0.9996}, {"t": 1778945340, "dt": "05/16 15:29", "o": 2177.88, "h": 2177.88, "l": 2177.09, "c": 2177.09, "vt_te": 2184.133, "vt_tm": 2183.839, "vt_t": 2182.478, "vt_b": 2174.2, "vt_bm": 2173.735, "vt_be": 2172.544, "ft": 2178.963, "ft_b": 2180.764, "sb1": 2177.265, "sb2": 2177.297, "lr": 2177.811, "sl": 2177.943, "vol": 0.9999}, {"t": 1778945400, "dt": "05/16 15:30", "o": 2177.07, "h": 2177.81, "l": 2177.07, "c": 2177.78, "vt_te": 2184.09, "vt_tm": 2183.818, "vt_t": 2182.439, "vt_b": 2174.185, "vt_bm": 2173.731, "vt_be": 2172.534, "ft": 2178.916, "ft_b": 2180.715, "sb1": 2177.103, "sb2": 2177.184, "lr": 2177.976, "sl": 2177.946, "vol": 0.9593, "sb": 1}, {"t": 1778945460, "dt": "05/16 15:31", "o": 2177.76, "h": 2178.19, "l": 2177.67, "c": 2178.14, "vt_te": 2184.047, "vt_tm": 2183.791, "vt_t": 2182.401, "vt_b": 2174.172, "vt_bm": 2173.723, "vt_be": 2172.526, "ft": 2178.871, "ft_b": 2180.666, "sb1": 2176.976, "sb2": 2177.107, "lr": 2178.24, "sl": 2177.973, "vol": 0.7306}, {"t": 1778945520, "dt": "05/16 15:32", "o": 2178.13, "h": 2179.33, "l": 2178.13, "c": 2178.8, "vt_te": 2184.009, "vt_tm": 2183.759, "vt_t": 2182.368, "vt_b": 2174.161, "vt_bm": 2173.71, "vt_be": 2172.519, "ft": 2178.837, "ft_b": 2180.636, "sb1": 2176.907, "sb2": 2177.094, "lr": 2178.432, "sl": 2178.015, "vol": 0.5583}, {"t": 1778945580, "dt": "05/16 15:33", "o": 2178.77, "h": 2181.08, "l": 2178.4, "c": 2180.62, "vt_te": 2183.989, "vt_tm": 2183.724, "vt_t": 2182.349, "vt_b": 2174.149, "vt_bm": 2173.695, "vt_be": 2172.509, "ft": 2178.831, "ft_b": 2180.647, "sb1": 2177.146, "sb2": 2177.345, "lr": 2179.171, "sl": 2178.12, "vol": 0.6903}, {"t": 1778945640, "dt": "05/16 15:34", "o": 2180.33, "h": 2180.33, "l": 2179.96, "c": 2179.96, "vt_te": 2183.984, "vt_tm": 2183.685, "vt_t": 2182.344, "vt_b": 2174.142, "vt_bm": 2173.677, "vt_be": 2172.502, "ft": 2178.825, "ft_b": 2180.638, "sb1": 2177.334, "sb2": 2177.549, "lr": 2179.48, "sl": 2178.244, "vol": 0.9997}, {"t": 1778945700, "dt": "05/16 15:35", "o": 2179.96, "h": 2180.02, "l": 2179.8, "c": 2179.97, "vt_te": 2183.987, "vt_tm": 2183.646, "vt_t": 2182.347, "vt_b": 2174.147, "vt_bm": 2173.658, "vt_be": 2172.507, "ft": 2178.827, "ft_b": 2180.633, "sb1": 2177.521, "sb2": 2177.751, "lr": 2179.765, "sl": 2178.382, "vol": 0.0454}, {"t": 1778945760, "dt": "05/16 15:36", "o": 2179.95, "h": 2180.2, "l": 2179.71, "c": 2179.88, "vt_te": 2183.996, "vt_tm": 2183.605, "vt_t": 2182.357, "vt_b": 2174.161, "vt_bm": 2173.639, "vt_be": 2172.522, "ft": 2178.84, "ft_b": 2180.643, "sb1": 2177.717, "sb2": 2177.962, "lr": 2180.098, "sl": 2178.538, "vol": 0.1428}, {"t": 1778945820, "dt": "05/16 15:37", "o": 2179.9, "h": 2180.1, "l": 2179.67, "c": 2180.08, "vt_te": 2184.011, "vt_tm": 2183.566, "vt_t": 2182.373, "vt_b": 2174.185, "vt_bm": 2173.62, "vt_be": 2172.547, "ft": 2178.862, "ft_b": 2180.66, "sb1": 2177.923, "sb2": 2178.182, "lr": 2180.446, "sl": 2178.711, "vol": 0.4185}, {"t": 1778945880, "dt": "05/16 15:38", "o": 2180.08, "h": 2181.3, "l": 2180.03, "c": 2181.15, "vt_te": 2184.034, "vt_tm": 2183.529, "vt_t": 2182.398, "vt_b": 2174.215, "vt_bm": 2173.603, "vt_be": 2172.578, "ft": 2178.177, "ft_b": 2176.375, "sb1": 2178.217, "sb2": 2178.482, "lr": 2181.007, "sl": 2178.92, "vol": 0.8425}, {"t": 1778945940, "dt": "05/16 15:39", "o": 2181.12, "h": 2181.25, "l": 2181.06, "c": 2181.25, "vt_te": 2184.065, "vt_tm": 2183.495, "vt_t": 2182.43, "vt_b": 2174.252, "vt_bm": 2173.588, "vt_be": 2172.616, "ft": 2178.232, "ft_b": 2176.437, "sb1": 2178.567, "sb2": 2178.832, "lr": 2181.411, "sl": 2179.147, "vol": 0.6839}, {"t": 1778946000, "dt": "05/16 15:40", "o": 2181.15, "h": 2181.19, "l": 2180.75, "c": 2180.8, "vt_te": 2184.103, "vt_tm": 2183.467, "vt_t": 2182.469, "vt_b": 2174.298, "vt_bm": 2173.577, "vt_be": 2172.664, "ft": 2178.294, "ft_b": 2176.503, "sb1": 2178.859, "sb2": 2179.119, "lr": 2181.377, "sl": 2179.349, "vol": 0.7953}, {"t": 1778946060, "dt": "05/16 15:41", "o": 2180.77, "h": 2180.8, "l": 2179.64, "c": 2179.79, "vt_te": 2184.147, "vt_tm": 2183.444, "vt_t": 2182.514, "vt_b": 2174.349, "vt_bm": 2173.57, "vt_be": 2172.716, "ft": 2178.353, "ft_b": 2176.559, "sb1": 2179.033, "sb2": 2179.276, "lr": 2180.978, "sl": 2179.497, "vol": 0.8448}, {"t": 1778946120, "dt": "05/16 15:42", "o": 2179.76, "h": 2179.98, "l": 2179.72, "c": 2179.96, "vt_te": 2184.194, "vt_tm": 2183.429, "vt_t": 2182.562, "vt_b": 2174.405, "vt_bm": 2173.568, "vt_be": 2172.773, "ft": 2178.417, "ft_b": 2176.63, "sb1": 2179.195, "sb2": 2179.423, "lr": 2180.607, "sl": 2179.598, "vol": 0.7689}, {"t": 1778946180, "dt": "05/16 15:43", "o": 2179.95, "h": 2181.35, "l": 2179.95, "c": 2181.35, "vt_te": 2184.244, "vt_tm": 2183.42, "vt_t": 2182.614, "vt_b": 2174.464, "vt_bm": 2173.572, "vt_be": 2172.834, "ft": 2178.477, "ft_b": 2176.685, "sb1": 2179.358, "sb2": 2179.571, "lr": 2180.715, "sl": 2179.7, "vol": 0.9999}, {"t": 1778946240, "dt": "05/16 15:44", "o": 2181.32, "h": 2181.4, "l": 2180.78, "c": 2180.84, "vt_te": 2184.299, "vt_tm": 2183.42, "vt_t": 2182.67, "vt_b": 2174.526, "vt_bm": 2173.582, "vt_be": 2172.898, "ft": 2178.549, "ft_b": 2176.759, "sb1": 2179.513, "sb2": 2179.714, "lr": 2180.877, "sl": 2179.807, "vol": 0.7741}, {"t": 1778946300, "dt": "05/16 15:45", "o": 2180.89, "h": 2181.37, "l": 2180.72, "c": 2181.28, "vt_te": 2184.354, "vt_tm": 2183.428, "vt_t": 2182.728, "vt_b": 2174.594, "vt_bm": 2173.598, "vt_be": 2172.967, "ft": 2178.625, "ft_b": 2176.838, "sb1": 2179.657, "sb2": 2179.846, "lr": 2181.048, "sl": 2179.92, "vol": 0.5999}, {"t": 1778946360, "dt": "05/16 15:46", "o": 2181.2, "h": 2181.29, "l": 2180.81, "c": 2180.81, "vt_te": 2184.408, "vt_tm": 2183.444, "vt_t": 2182.784, "vt_b": 2174.666, "vt_bm": 2173.622, "vt_be": 2173.042, "ft": 2178.705, "ft_b": 2176.922, "sb1": 2179.714, "sb2": 2179.898, "lr": 2181.012, "sl": 2180.019, "vol": 0.8123}, {"t": 1778946420, "dt": "05/16 15:47", "o": 2180.76, "h": 2181.45, "l": 2180.55, "c": 2181.45, "vt_te": 2184.46, "vt_tm": 2183.467, "vt_t": 2182.84, "vt_b": 2174.74, "vt_bm": 2173.653, "vt_be": 2173.12, "ft": 2178.784, "ft_b": 2177.002, "sb1": 2179.716, "sb2": 2179.902, "lr": 2181.125, "sl": 2180.119, "vol": 0.7666}, {"t": 1778946480, "dt": "05/16 15:48", "o": 2181.45, "h": 2181.91, "l": 2181.45, "c": 2181.6, "vt_te": 2184.515, "vt_tm": 2183.498, "vt_t": 2182.898, "vt_b": 2174.814, "vt_bm": 2173.692, "vt_be": 2173.197, "ft": 2178.872, "ft_b": 2177.093, "sb1": 2179.783, "sb2": 2179.97, "lr": 2181.25, "sl": 2180.222, "vol": 0.326}, {"t": 1778946540, "dt": "05/16 15:49", "o": 2181.6, "h": 2182.26, "l": 2181.6, "c": 2182.22, "vt_te": 2184.572, "vt_tm": 2183.534, "vt_t": 2182.958, "vt_b": 2174.891, "vt_bm": 2173.737, "vt_be": 2173.277, "ft": 2178.963, "ft_b": 2177.187, "sb1": 2179.899, "sb2": 2180.086, "lr": 2181.698, "sl": 2180.356, "vol": 0.9393}, {"t": 1778946600, "dt": "05/16 15:50", "o": 2182.19, "h": 2182.19, "l": 2181.49, "c": 2181.52, "vt_te": 2184.631, "vt_tm": 2183.576, "vt_t": 2183.021, "vt_b": 2174.969, "vt_bm": 2173.789, "vt_be": 2173.359, "ft": 2179.058, "ft_b": 2177.284, "sb1": 2180.014, "sb2": 2180.202, "lr": 2181.893, "sl": 2180.496, "vol": 0.957}, {"t": 1778946660, "dt": "05/16 15:51", "o": 2181.49, "h": 2181.52, "l": 2181.13, "c": 2181.13, "vt_te": 2184.691, "vt_tm": 2183.623, "vt_t": 2183.084, "vt_b": 2175.049, "vt_bm": 2173.846, "vt_be": 2173.443, "ft": 2179.155, "ft_b": 2177.385, "sb1": 2180.129, "sb2": 2180.317, "lr": 2181.87, "sl": 2180.621, "vol": 0.9228}, {"t": 1778946720, "dt": "05/16 15:52", "o": 2181.24, "h": 2181.24, "l": 2179.89, "c": 2179.89, "vt_te": 2184.75, "vt_tm": 2183.674, "vt_t": 2183.146, "vt_b": 2175.127, "vt_bm": 2173.908, "vt_be": 2173.523, "ft": 2179.235, "ft_b": 2177.461, "sb1": 2180.387, "sb2": 2180.524, "lr": 2181.254, "sl": 2180.679, "vol": 0.9999}, {"t": 1778946780, "dt": "05/16 15:53", "o": 2179.98, "h": 2180.0, "l": 2179.09, "c": 2179.12, "vt_te": 2184.808, "vt_tm": 2183.728, "vt_t": 2183.206, "vt_b": 2175.197, "vt_bm": 2173.975, "vt_be": 2173.595, "ft": 2179.305, "ft_b": 2177.531, "sb1": 2180.534, "sb2": 2180.622, "lr": 2180.419, "sl": 2180.655, "vol": 0.945, "ss": 1}, {"t": 1778946840, "dt": "05/16 15:54", "o": 2179.13, "h": 2179.25, "l": 2178.16, "c": 2178.16, "vt_te": 2184.861, "vt_tm": 2183.784, "vt_t": 2183.26, "vt_b": 2175.258, "vt_bm": 2174.046, "vt_be": 2173.657, "ft": 2179.355, "ft_b": 2177.578, "sb1": 2180.578, "sb2": 2180.616, "lr": 2179.569, "sl": 2180.556, "vol": 0.8898}, {"t": 1778946900, "dt": "05/16 15:55", "o": 2178.18, "h": 2179.5, "l": 2178.18, "c": 2179.46, "vt_te": 2184.909, "vt_tm": 2183.843, "vt_t": 2183.309, "vt_b": 2175.308, "vt_bm": 2174.119, "vt_be": 2173.708, "ft": 2179.387, "ft_b": 2177.606, "sb1": 2180.622, "sb2": 2180.608, "lr": 2179.185, "sl": 2180.432, "vol": 0.9696}, {"t": 1778946960, "dt": "05/16 15:56", "o": 2179.46, "h": 2179.46, "l": 2178.56, "c": 2178.62, "vt_te": 2184.951, "vt_tm": 2183.902, "vt_t": 2183.351, "vt_b": 2175.348, "vt_bm": 2174.195, "vt_be": 2173.747, "ft": 2179.412, "ft_b": 2177.631, "sb1": 2180.6, "sb2": 2180.536, "lr": 2178.677, "sl": 2180.272, "vol": 0.9332}, {"t": 1778947020, "dt": "05/16 15:57", "o": 2178.61, "h": 2178.72, "l": 2178.33, "c": 2178.51, "vt_te": 2184.984, "vt_tm": 2183.963, "vt_t": 2183.383, "vt_b": 2175.379, "vt_bm": 2174.271, "vt_be": 2173.778, "ft": 2179.429, "ft_b": 2177.653, "sb1": 2180.53, "sb2": 2180.416, "lr": 2178.17, "sl": 2180.081, "vol": 0.2563}, {"t": 1778947080, "dt": "05/16 15:58", "o": 2178.56, "h": 2178.82, "l": 2178.41, "c": 2178.82, "vt_te": 2185.005, "vt_tm": 2184.024, "vt_t": 2183.405, "vt_b": 2175.403, "vt_bm": 2174.347, "vt_be": 2173.802, "ft": 2179.434, "ft_b": 2177.663, "sb1": 2180.461, "sb2": 2180.296, "lr": 2177.981, "sl": 2179.89, "vol": 0.634}, {"t": 1778947140, "dt": "05/16 15:59", "o": 2178.8, "h": 2178.91, "l": 2178.69, "c": 2178.7, "vt_te": 2185.015, "vt_tm": 2184.084, "vt_t": 2183.416, "vt_b": 2175.42, "vt_bm": 2174.422, "vt_be": 2173.82, "ft": 2179.433, "ft_b": 2177.669, "sb1": 2180.391, "sb2": 2180.177, "lr": 2177.902, "sl": 2179.709, "vol": 0.4543}, {"t": 1778947200, "dt": "05/16 16:00", "o": 2178.79, "h": 2178.79, "l": 2177.94, "c": 2177.94, "vt_te": 2185.015, "vt_tm": 2184.142, "vt_t": 2183.417, "vt_b": 2175.429, "vt_bm": 2174.493, "vt_be": 2173.831, "ft": 2179.418, "ft_b": 2177.653, "sb1": 2180.124, "sb2": 2179.912, "lr": 2177.825, "sl": 2179.538, "vol": 0.9999}, {"t": 1778947260, "dt": "05/16 16:01", "o": 2177.95, "h": 2177.96, "l": 2176.92, "c": 2177.65, "vt_te": 2185.006, "vt_tm": 2184.197, "vt_t": 2183.41, "vt_b": 2175.428, "vt_bm": 2174.56, "vt_be": 2173.831, "ft": 2179.388, "ft_b": 2177.622, "sb1": 2179.882, "sb2": 2179.667, "lr": 2177.723, "sl": 2179.373, "vol": 0.2884}, {"t": 1778947320, "dt": "05/16 16:02", "o": 2177.53, "h": 2178.84, "l": 2177.44, "c": 2178.84, "vt_te": 2184.992, "vt_tm": 2184.248, "vt_t": 2183.396, "vt_b": 2175.415, "vt_bm": 2174.622, "vt_be": 2173.818, "ft": 2179.349, "ft_b": 2177.578, "sb1": 2179.743, "sb2": 2179.526, "lr": 2178.105, "sl": 2179.258, "vol": 0.9356}, {"t": 1778947380, "dt": "05/16 16:03", "o": 2178.84, "h": 2179.72, "l": 2178.84, "c": 2179.72, "vt_te": 2184.975, "vt_tm": 2184.294, "vt_t": 2183.378, "vt_b": 2175.394, "vt_bm": 2174.677, "vt_be": 2173.797, "ft": 2179.317, "ft_b": 2177.546, "sb1": 2179.459, "sb2": 2179.296, "lr": 2178.645, "sl": 2179.202, "vol": 0.9999}, {"t": 1778947440, "dt": "05/16 16:04", "o": 2180.19, "h": 2181.91, "l": 2180.1, "c": 2181.43, "vt_te": 2184.964, "vt_tm": 2184.334, "vt_t": 2183.365, "vt_b": 2175.37, "vt_bm": 2174.724, "vt_be": 2173.771, "ft": 2179.287, "ft_b": 2177.503, "sb1": 2179.362, "sb2": 2179.264, "lr": 2179.598, "sl": 2179.238, "vol": 0.685, "sb": 1}, {"t": 1778947500, "dt": "05/16 16:05", "o": 2181.32, "h": 2181.35, "l": 2178.71, "c": 2178.78, "vt_te": 2184.968, "vt_tm": 2184.367, "vt_t": 2183.363, "vt_b": 2175.341, "vt_bm": 2174.763, "vt_be": 2173.736, "ft": 2179.259, "ft_b": 2177.457, "sb1": 2179.577, "sb2": 2179.462, "lr": 2179.427, "sl": 2179.255, "vol": 0.9621}, {"t": 1778947560, "dt": "05/16 16:06", "o": 2178.78, "h": 2179.23, "l": 2178.47, "c": 2178.54, "vt_te": 2184.979, "vt_tm": 2184.393, "vt_t": 2183.367, "vt_b": 2175.309, "vt_bm": 2174.793, "vt_be": 2173.698, "ft": 2179.243, "ft_b": 2177.442, "sb1": 2179.683, "sb2": 2179.56, "lr": 2179.389, "sl": 2179.267, "vol": 0.3157}, {"t": 1778947620, "dt": "05/16 16:07", "o": 2178.52, "h": 2178.53, "l": 2177.62, "c": 2177.71, "vt_te": 2184.989, "vt_tm": 2184.412, "vt_t": 2183.37, "vt_b": 2175.277, "vt_bm": 2174.814, "vt_be": 2173.659, "ft": 2179.218, "ft_b": 2177.417, "sb1": 2179.684, "sb2": 2179.553, "lr": 2178.975, "sl": 2179.241, "vol": 0.89, "ss": 1}, {"t": 1778947680, "dt": "05/16 16:08", "o": 2177.96, "h": 2178.76, "l": 2177.66, "c": 2177.9, "vt_te": 2184.998, "vt_tm": 2184.424, "vt_t": 2183.372, "vt_b": 2175.243, "vt_bm": 2174.825, "vt_be": 2173.617, "ft": 2179.182, "ft_b": 2177.379, "sb1": 2179.739, "sb2": 2179.597, "lr": 2178.643, "sl": 2179.186, "vol": 0.0545}, {"t": 1778947740, "dt": "05/16 16:09", "o": 2177.89, "h": 2177.95, "l": 2177.09, "c": 2177.09, "vt_te": 2185.004, "vt_tm": 2184.43, "vt_t": 2183.371, "vt_b": 2175.205, "vt_bm": 2174.828, "vt_be": 2173.572, "ft": 2179.895, "ft_b": 2181.698, "sb1": 2179.802, "sb2": 2179.656, "lr": 2178.138, "sl": 2179.091, "vol": 0.9301}, {"t": 1778947800, "dt": "05/16 16:10", "o": 2177.19, "h": 2177.19, "l": 2175.41, "c": 2175.48, "vt_te": 2185.008, "vt_tm": 2184.432, "vt_t": 2183.366, "vt_b": 2175.159, "vt_bm": 2174.822, "vt_be": 2173.517, "ft": 2179.839, "ft_b": 2181.65, "sb1": 2179.711, "sb2": 2179.554, "lr": 2177.177, "sl": 2178.917, "vol": 0.9606}, {"t": 1778947860, "dt": "05/16 16:11", "o": 2175.47, "h": 2175.48, "l": 2174.63, "c": 2175.1, "vt_te": 2185.005, "vt_tm": 2184.43, "vt_t": 2183.355, "vt_b": 2175.101, "vt_bm": 2174.808, "vt_be": 2173.45, "ft": 2179.755, "ft_b": 2181.565, "sb1": 2179.64, "sb2": 2179.419, "lr": 2176.103, "sl": 2178.661, "vol": 0.4352}, {"t": 1778947920, "dt": "05/16 16:12", "o": 2175.21, "h": 2175.32, "l": 2174.87, "c": 2175.32, "vt_te": 2184.99, "vt_tm": 2184.426, "vt_t": 2183.33, "vt_b": 2175.033, "vt_bm": 2174.788, "vt_be": 2173.373, "ft": 2179.65, "ft_b": 2181.456, "sb1": 2179.376, "sb2": 2179.082, "lr": 2175.176, "sl": 2178.344, "vol": 0.2444, "svb": 1}, {"t": 1778947980, "dt": "05/16 16:13", "o": 2175.23, "h": 2175.61, "l": 2175.07, "c": 2175.6, "vt_te": 2184.959, "vt_tm": 2184.42, "vt_t": 2183.292, "vt_b": 2174.958, "vt_bm": 2174.761, "vt_be": 2173.291, "ft": 2179.534, "ft_b": 2181.336, "sb1": 2178.8, "sb2": 2178.514, "lr": 2174.66, "sl": 2178.009, "vol": 0.6851}, {"t": 1778948040, "dt": "05/16 16:14", "o": 2175.57, "h": 2175.6, "l": 2174.82, "c": 2174.9, "vt_te": 2184.914, "vt_tm": 2184.413, "vt_t": 2183.241, "vt_b": 2174.877, "vt_bm": 2174.727, "vt_be": 2173.205, "ft": 2179.409, "ft_b": 2181.211, "sb1": 2178.309, "sb2": 2178.024, "lr": 2174.229, "sl": 2177.666, "vol": 0.8589}, {"t": 1778948100, "dt": "05/16 16:15", "o": 2174.88, "h": 2174.91, "l": 2174.54, "c": 2174.55, "vt_te": 2184.852, "vt_tm": 2184.404, "vt_t": 2183.175, "vt_b": 2174.792, "vt_bm": 2174.687, "vt_be": 2173.115, "ft": 2179.27, "ft_b": 2181.066, "sb1": 2177.858, "sb2": 2177.58, "lr": 2174.216, "sl": 2177.352, "vol": 0.8917}, {"t": 1778948160, "dt": "05/16 16:16", "o": 2174.57, "h": 2175.28, "l": 2173.51, "c": 2175.16, "vt_te": 2184.778, "vt_tm": 2184.394, "vt_t": 2183.098, "vt_b": 2174.697, "vt_bm": 2174.642, "vt_be": 2173.017, "ft": 2179.134, "ft_b": 2180.939, "sb1": 2177.392, "sb2": 2177.109, "lr": 2174.228, "sl": 2177.068, "vol": 0.3333}, {"t": 1778948220, "dt": "05/16 16:17", "o": 2175.19, "h": 2176.72, "l": 2175.19, "c": 2176.72, "vt_te": 2184.696, "vt_tm": 2184.38, "vt_t": 2183.012, "vt_b": 2174.592, "vt_bm": 2174.589, "vt_be": 2172.908, "ft": 2178.998, "ft_b": 2180.81, "sb1": 2177.002, "sb2": 2176.713, "lr": 2174.858, "sl": 2176.867, "vol": 0.9999}, {"t": 1778948280, "dt": "05/16 16:18", "o": 2176.75, "h": 2177.59, "l": 2176.54, "c": 2177.53, "vt_te": 2184.609, "vt_tm": 2184.362, "vt_t": 2182.922, "vt_b": 2174.485, "vt_bm": 2174.485, "vt_be": 2172.798, "ft": 2178.87, "ft_b": 2180.683, "sb1": 2176.618, "sb2": 2176.403, "lr": 2175.677, "sl": 2176.759, "vol": 0.7428}, {"t": 1778948340, "dt": "05/16 16:19", "o": 2177.42, "h": 2177.73, "l": 2177.32, "c": 2177.62, "vt_te": 2184.52, "vt_tm": 2184.337, "vt_t": 2182.83, "vt_b": 2174.382, "vt_bm": 2174.382, "vt_be": 2172.692, "ft": 2178.751, "ft_b": 2180.559, "sb1": 2176.414, "sb2": 2176.265, "lr": 2176.567, "sl": 2176.742, "vol": 0.4877}, {"t": 1778948400, "dt": "05/16 16:20", "o": 2177.59, "h": 2177.59, "l": 2175.81, "c": 2175.81, "vt_te": 2184.435, "vt_tm": 2184.305, "vt_t": 2182.743, "vt_b": 2174.281, "vt_bm": 2174.281, "vt_be": 2172.589, "ft": 2178.65, "ft_b": 2180.467, "sb1": 2176.215, "sb2": 2176.133, "lr": 2176.747, "sl": 2176.742, "vol": 0.9999, "sb": 1}, {"t": 1778948460, "dt": "05/16 16:21", "o": 2175.81, "h": 2176.17, "l": 2175.63, "c": 2176.13, "vt_te": 2184.353, "vt_tm": 2184.264, "vt_t": 2182.658, "vt_b": 2174.182, "vt_bm": 2174.182, "vt_be": 2172.487, "ft": 2178.538, "ft_b": 2180.352, "sb1": 2176.017, "sb2": 2176.0, "lr": 2176.795, "sl": 2176.747, "vol": 0.5925}, {"t": 1778948520, "dt": "05/16 16:22", "o": 2176.12, "h": 2176.17, "l": 2175.54, "c": 2175.54, "vt_te": 2184.271, "vt_tm": 2184.214, "vt_t": 2182.574, "vt_b": 2174.087, "vt_bm": 2174.087, "vt_be": 2172.39, "ft": 2178.428, "ft_b": 2180.239, "sb1": 2175.842, "sb2": 2175.889, "lr": 2176.555, "sl": 2176.729, "vol": 0.9205, "ss": 1}, {"t": 1778948580, "dt": "05/16 16:23", "o": 2175.54, "h": 2175.84, "l": 2175.32, "c": 2175.84, "vt_te": 2184.188, "vt_tm": 2184.155, "vt_t": 2182.49, "vt_b": 2173.998, "vt_bm": 2173.998, "vt_be": 2172.3, "ft": 2178.317, "ft_b": 2180.124, "sb1": 2175.733, "sb2": 2175.838, "lr": 2176.432, "sl": 2176.702, "vol": 0.5768}, {"t": 1778948640, "dt": "05/16 16:24", "o": 2175.81, "h": 2175.97, "l": 2175.81, "c": 2175.96, "vt_te": 2184.105, "vt_tm": 2184.086, "vt_t": 2182.407, "vt_b": 2173.916, "vt_bm": 2173.916, "vt_be": 2172.218, "ft": 2178.206, "ft_b": 2180.005, "sb1": 2175.639, "sb2": 2175.814, "lr": 2176.374, "sl": 2176.673, "vol": 0.9369}, {"t": 1778948700, "dt": "05/16 16:25", "o": 2175.97, "h": 2176.24, "l": 2175.97, "c": 2176.24, "vt_te": 2184.022, "vt_tm": 2184.01, "vt_t": 2182.326, "vt_b": 2173.843, "vt_bm": 2173.843, "vt_be": 2172.147, "ft": 2178.1, "ft_b": 2179.893, "sb1": 2175.545, "sb2": 2175.789, "lr": 2176.261, "sl": 2176.635, "vol": 0.9996}, {"t": 1778948760, "dt": "05/16 16:26", "o": 2176.24, "h": 2176.42, "l": 2176.23, "c": 2176.41, "vt_te": 2183.94, "vt_tm": 2183.927, "vt_t": 2182.247, "vt_b": 2173.778, "vt_bm": 2173.778, "vt_be": 2172.085, "ft": 2178.0, "ft_b": 2179.786, "sb1": 2175.6, "sb2": 2175.84, "lr": 2176.078, "sl": 2176.584, "vol": 0.8943}, {"t": 1778948820, "dt": "05/16 16:27", "o": 2176.39, "h": 2177.27, "l": 2176.39, "c": 2176.83, "vt_te": 2183.862, "vt_tm": 2183.839, "vt_t": 2182.172, "vt_b": 2173.722, "vt_bm": 2173.722, "vt_be": 2172.032, "ft": 2177.914, "ft_b": 2179.7, "sb1": 2175.6, "sb2": 2175.84, "lr": 2176.055, "sl": 2176.536, "vol": 0.4999}, {"t": 1778948880, "dt": "05/16 16:28", "o": 2176.94, "h": 2177.09, "l": 2176.72, "c": 2176.75, "vt_te": 2183.788, "vt_tm": 2183.748, "vt_t": 2182.102, "vt_b": 2173.673, "vt_bm": 2173.616, "vt_be": 2171.987, "ft": 2177.832, "ft_b": 2179.613, "sb1": 2175.6, "sb2": 2175.84, "lr": 2176.214, "sl": 2176.507, "vol": 0.5134}, {"t": 1778948940, "dt": "05/16 16:29", "o": 2176.75, "h": 2176.75, "l": 2176.29, "c": 2176.46, "vt_te": 2183.714, "vt_tm": 2183.654, "vt_t": 2182.034, "vt_b": 2173.633, "vt_bm": 2173.51, "vt_be": 2171.953, "ft": 2177.758, "ft_b": 2179.534, "sb1": 2175.6, "sb2": 2175.84, "lr": 2176.426, "sl": 2176.5, "vol": 0.6303}, {"t": 1778949000, "dt": "05/16 16:30", "o": 2176.41, "h": 2176.51, "l": 2176.34, "c": 2176.49, "vt_te": 2183.638, "vt_tm": 2183.559, "vt_t": 2181.965, "vt_b": 2173.601, "vt_bm": 2173.408, "vt_be": 2171.928, "ft": 2177.687, "ft_b": 2179.456, "sb1": 2175.6, "sb2": 2175.84, "lr": 2176.714, "sl": 2176.519, "vol": 0.4703, "sb": 1}, {"t": 1778949060, "dt": "05/16 16:31", "o": 2176.5, "h": 2176.57, "l": 2176.4, "c": 2176.4, "vt_te": 2183.559, "vt_tm": 2183.464, "vt_t": 2181.895, "vt_b": 2173.575, "vt_bm": 2173.311, "vt_be": 2171.91, "ft": 2177.62, "ft_b": 2179.382, "sb1": 2175.6, "sb2": 2175.84, "lr": 2176.695, "sl": 2176.535, "vol": 0.5879}, {"t": 1778949120, "dt": "05/16 16:32", "o": 2176.35, "h": 2176.35, "l": 2176.18, "c": 2176.33, "vt_te": 2183.479, "vt_tm": 2183.371, "vt_t": 2181.824, "vt_b": 2173.553, "vt_bm": 2173.219, "vt_be": 2171.898, "ft": 2177.558, "ft_b": 2179.313, "sb1": 2175.6, "sb2": 2175.84, "lr": 2176.685, "sl": 2176.549, "vol": 0.1176}, {"t": 1778949180, "dt": "05/16 16:33", "o": 2176.3, "h": 2176.33, "l": 2175.1, "c": 2175.1, "vt_te": 2183.399, "vt_tm": 2183.279, "vt_t": 2181.754, "vt_b": 2173.531, "vt_bm": 2173.135, "vt_be": 2171.887, "ft": 2177.502, "ft_b": 2179.261, "sb1": 2175.738, "sb2": 2175.926, "lr": 2176.167, "sl": 2176.514, "vol": 0.9755, "ss": 1}, {"t": 1778949240, "dt": "05/16 16:34", "o": 2175.1, "h": 2175.99, "l": 2174.97, "c": 2175.99, "vt_te": 2183.323, "vt_tm": 2183.189, "vt_t": 2181.687, "vt_b": 2173.507, "vt_bm": 2173.057, "vt_be": 2171.871, "ft": 2177.443, "ft_b": 2179.203, "sb1": 2175.874, "sb2": 2176.008, "lr": 2176.007, "sl": 2176.468, "vol": 0.8725}, {"t": 1778949300, "dt": "05/16 16:35", "o": 2176.43, "h": 2176.58, "l": 2175.13, "c": 2175.13, "vt_te": 2183.253, "vt_tm": 2183.101, "vt_t": 2181.624, "vt_b": 2173.479, "vt_bm": 2172.988, "vt_be": 2171.85, "ft": 2177.385, "ft_b": 2179.151, "sb1": 2176.01, "sb2": 2176.09, "lr": 2175.588, "sl": 2176.388, "vol": 0.8965}, {"t": 1778949360, "dt": "05/16 16:36", "o": 2175.09, "h": 2175.09, "l": 2173.64, "c": 2174.42, "vt_te": 2183.19, "vt_tm": 2183.014, "vt_t": 2181.565, "vt_b": 2173.442, "vt_bm": 2172.926, "vt_be": 2171.818, "ft": 2177.322, "ft_b": 2179.094, "sb1": 2176.051, "sb2": 2176.068, "lr": 2175.032, "sl": 2176.265, "vol": 0.462}, {"t": 1778949420, "dt": "05/16 16:37", "o": 2174.5, "h": 2175.29, "l": 2174.5, "c": 2174.91, "vt_te": 2183.129, "vt_tm": 2182.93, "vt_t": 2181.507, "vt_b": 2173.398, "vt_bm": 2172.871, "vt_be": 2171.776, "ft": 2177.248, "ft_b": 2179.02, "sb1": 2176.092, "sb2": 2176.047, "lr": 2174.746, "sl": 2176.127, "vol": 0.5189}, {"t": 1778949480, "dt": "05/16 16:38", "o": 2175.03, "h": 2175.49, "l": 2174.91, "c": 2175.24, "vt_te": 2183.069, "vt_tm": 2182.847, "vt_t": 2181.449, "vt_b": 2173.348, "vt_bm": 2172.822, "vt_be": 2171.728, "ft": 2177.171, "ft_b": 2178.939, "sb1": 2176.133, "sb2": 2176.025, "lr": 2174.709, "sl": 2175.998, "vol": 0.362}, {"t": 1778949540, "dt": "05/16 16:39", "o": 2175.25, "h": 2175.34, "l": 2174.25, "c": 2174.3, "vt_te": 2183.008, "vt_tm": 2182.766, "vt_t": 2181.389, "vt_b": 2173.293, "vt_bm": 2172.778, "vt_be": 2171.674, "ft": 2177.094, "ft_b": 2178.865, "sb1": 2176.174, "sb2": 2176.004, "lr": 2174.431, "sl": 2175.855, "vol": 0.8715}, {"t": 1778949600, "dt": "05/16 16:40", "o": 2174.61, "h": 2174.64, "l": 2173.36, "c": 2173.36, "vt_te": 2182.947, "vt_tm": 2182.687, "vt_t": 2181.327, "vt_b": 2173.229, "vt_bm": 2172.737, "vt_be": 2171.609, "ft": 2177.011, "ft_b": 2178.786, "sb1": 2176.159, "sb2": 2175.929, "lr": 2173.912, "sl": 2175.679, "vol": 0.9765}, {"t": 1778949660, "dt": "05/16 16:41", "o": 2173.4, "h": 2173.4, "l": 2171.61, "c": 2171.63, "vt_te": 2182.887, "vt_tm": 2182.609, "vt_t": 2181.264, "vt_b": 2173.148, "vt_bm": 2172.698, "vt_be": 2171.525, "ft": 2176.915, "ft_b": 2178.699, "sb1": 2175.83, "sb2": 2175.588, "lr": 2172.99, "sl": 2175.434, "vol": 0.9888}, {"t": 1778949720, "dt": "05/16 16:42", "o": 2171.67, "h": 2172.06, "l": 2171.67, "c": 2171.83, "vt_te": 2182.82, "vt_tm": 2182.534, "vt_t": 2181.192, "vt_b": 2173.052, "vt_bm": 2172.659, "vt_be": 2171.424, "ft": 2176.789, "ft_b": 2178.569, "sb1": 2175.45, "sb2": 2175.203, "lr": 2172.335, "sl": 2175.152, "vol": 0.4102}, {"t": 1778949780, "dt": "05/16 16:43", "o": 2171.73, "h": 2171.76, "l": 2169.64, "c": 2170.72, "vt_te": 2182.765, "vt_tm": 2182.459, "vt_t": 2181.124, "vt_b": 2172.924, "vt_bm": 2172.617, "vt_be": 2171.283, "ft": 2176.66, "ft_b": 2178.452, "sb1": 2174.946, "sb2": 2174.681, "lr": 2171.522, "sl": 2174.822, "vol": 0.4764}, {"t": 1778949840, "dt": "05/16 16:44", "o": 2170.67, "h": 2170.83, "l": 2170.17, "c": 2170.83, "vt_te": 2182.7, "vt_tm": 2182.387, "vt_t": 2181.046, "vt_b": 2172.776, "vt_bm": 2172.572, "vt_be": 2171.122, "ft": 2176.5, "ft_b": 2178.29, "sb1": 2174.518, "sb2": 2174.244, "lr": 2170.776, "sl": 2174.455, "vol": 0.2424}, {"t": 1778949900, "dt": "05/16 16:45", "o": 2170.86, "h": 2171.89, "l": 2170.86, "c": 2171.89, "vt_te": 2182.623, "vt_tm": 2182.315, "vt_t": 2180.955, "vt_b": 2172.616, "vt_bm": 2172.52, "vt_be": 2170.948, "ft": 2176.333, "ft_b": 2178.125, "sb1": 2174.089, "sb2": 2173.808, "lr": 2170.723, "sl": 2174.115, "vol": 0.9999}, {"t": 1778949960, "dt": "05/16 16:46", "o": 2171.86, "h": 2172.68, "l": 2171.8, "c": 2172.61, "vt_te": 2182.537, "vt_tm": 2182.243, "vt_t": 2180.855, "vt_b": 2172.448, "vt_bm": 2172.448, "vt_be": 2170.767, "ft": 2176.165, "ft_b": 2177.957, "sb1": 2173.661, "sb2": 2173.371, "lr": 2170.929, "sl": 2173.826, "vol": 0.8522, "svb": 1}, {"t": 1778950020, "dt": "05/16 16:47", "o": 2172.59, "h": 2172.9, "l": 2172.55, "c": 2172.58, "vt_te": 2182.441, "vt_tm": 2182.171, "vt_t": 2180.748, "vt_b": 2172.28, "vt_bm": 2172.28, "vt_be": 2170.587, "ft": 2175.997, "ft_b": 2177.783, "sb1": 2173.232, "sb2": 2172.935, "lr": 2171.11, "sl": 2173.579, "vol": 0.0286, "sd": 1}, {"t": 1778950080, "dt": "05/16 16:48", "o": 2172.57, "h": 2174.14, "l": 2172.57, "c": 2174.11, "vt_te": 2182.343, "vt_tm": 2182.098, "vt_t": 2180.638, "vt_b": 2172.113, "vt_bm": 2172.113, "vt_be": 2170.408, "ft": 2175.848, "ft_b": 2177.64, "sb1": 2172.757, "sb2": 2172.524, "lr": 2171.952, "sl": 2173.431, "vol": 0.9808}, {"t": 1778950140, "dt": "05/16 16:49", "o": 2174.03, "h": 2174.07, "l": 2173.73, "c": 2173.8, "vt_te": 2182.243, "vt_tm": 2182.023, "vt_t": 2180.528, "vt_b": 2171.952, "vt_bm": 2171.952, "vt_be": 2170.236, "ft": 2175.703, "ft_b": 2177.49, "sb1": 2172.502, "sb2": 2172.334, "lr": 2172.791, "sl": 2173.373, "vol": 0.6763}, {"t": 1778950200, "dt": "05/16 16:50", "o": 2173.82, "h": 2173.86, "l": 2171.57, "c": 2171.59, "vt_te": 2182.147, "vt_tm": 2181.944, "vt_t": 2180.421, "vt_b": 2171.792, "vt_bm": 2171.792, "vt_be": 2170.066, "ft": 2175.576, "ft_b": 2177.378, "sb1": 2172.595, "sb2": 2172.416, "lr": 2172.821, "sl": 2173.323, "vol": 0.9738}, {"t": 1778950260, "dt": "05/16 16:51", "o": 2171.66, "h": 2172.55, "l": 2171.66, "c": 2172.42, "vt_te": 2182.054, "vt_tm": 2181.861, "vt_t": 2180.317, "vt_b": 2171.631, "vt_bm": 2171.631, "vt_be": 2169.894, "ft": 2175.438, "ft_b": 2177.24, "sb1": 2172.794, "sb2": 2172.62, "lr": 2173.068, "sl": 2173.299, "vol": 0.8538}, {"t": 1778950320, "dt": "05/16 16:52", "o": 2172.45, "h": 2172.48, "l": 2171.28, "c": 2171.59, "vt_te": 2181.959, "vt_tm": 2181.774, "vt_t": 2180.211, "vt_b": 2171.472, "vt_bm": 2171.472, "vt_be": 2169.724, "ft": 2175.301, "ft_b": 2177.106, "sb1": 2172.965, "sb2": 2172.795, "lr": 2172.779, "sl": 2173.252, "vol": 0.7166}, {"t": 1778950380, "dt": "05/16 16:53", "o": 2171.6, "h": 2172.54, "l": 2171.6, "c": 2172.38, "vt_te": 2181.861, "vt_tm": 2181.682, "vt_t": 2180.104, "vt_b": 2171.318, "vt_bm": 2171.318, "vt_be": 2169.561, "ft": 2175.162, "ft_b": 2176.968, "sb1": 2173.136, "sb2": 2172.97, "lr": 2172.78, "sl": 2173.209, "vol": 0.8297, "sd": 1}, {"t": 1778950440, "dt": "05/16 16:54", "o": 2172.41, "h": 2172.46, "l": 2172.25, "c": 2172.43, "vt_te": 2181.739, "vt_tm": 2181.585, "vt_t": 2179.981, "vt_b": 2171.19, "vt_bm": 2171.19, "vt_be": 2169.432, "ft": 2175.023, "ft_b": 2176.821, "sb1": 2173.308, "sb2": 2173.145, "lr": 2172.569, "sl": 2173.151, "vol": 0.0952}, {"t": 1778950500, "dt": "05/16 16:55", "o": 2172.43, "h": 2172.9, "l": 2172.43, "c": 2172.82, "vt_te": 2181.615, "vt_tm": 2181.483, "vt_t": 2179.858, "vt_b": 2171.075, "vt_bm": 2171.075, "vt_be": 2169.318, "ft": 2174.892, "ft_b": 2176.686, "sb1": 2173.479, "sb2": 2173.32, "lr": 2172.425, "sl": 2173.085, "vol": 0.8296}, {"t": 1778950560, "dt": "05/16 16:56", "o": 2172.88, "h": 2173.85, "l": 2172.82, "c": 2173.62, "vt_te": 2181.491, "vt_tm": 2181.377, "vt_t": 2179.738, "vt_b": 2170.975, "vt_bm": 2170.975, "vt_be": 2169.223, "ft": 2174.777, "ft_b": 2176.573, "sb1": 2173.752, "sb2": 2173.522, "lr": 2172.638, "sl": 2173.044, "vol": 0.7184}, {"t": 1778950620, "dt": "05/16 16:57", "o": 2173.62, "h": 2173.62, "l": 2173.38, "c": 2173.38, "vt_te": 2181.372, "vt_tm": 2181.266, "vt_t": 2179.625, "vt_b": 2170.888, "vt_bm": 2170.888, "vt_be": 2169.141, "ft": 2174.668, "ft_b": 2176.457, "sb1": 2173.982, "sb2": 2173.685, "lr": 2172.826, "sl": 2173.025, "vol": 0.9996}, {"t": 1778950680, "dt": "05/16 16:58", "o": 2173.45, "h": 2173.47, "l": 2173.02, "c": 2173.02, "vt_te": 2181.258, "vt_tm": 2181.152, "vt_t": 2179.517, "vt_b": 2170.813, "vt_bm": 2170.813, "vt_be": 2169.072, "ft": 2174.569, "ft_b": 2176.354, "sb1": 2173.917, "sb2": 2173.623, "lr": 2172.86, "sl": 2173.01, "vol": 0.9553}, {"t": 1778950740, "dt": "05/16 16:59", "o": 2173.09, "h": 2173.18, "l": 2172.75, "c": 2173.09, "vt_te": 2181.147, "vt_tm": 2181.034, "vt_t": 2179.413, "vt_b": 2170.746, "vt_bm": 2170.687, "vt_be": 2169.012, "ft": 2174.478, "ft_b": 2176.258, "sb1": 2173.869, "sb2": 2173.577, "lr": 2173.174, "sl": 2173.025, "vol": 0.0, "sb": 1}, {"t": 1778950800, "dt": "05/16 17:00", "o": 2173.22, "h": 2174.32, "l": 2173.19, "c": 2174.31, "vt_te": 2181.042, "vt_tm": 2180.914, "vt_t": 2179.316, "vt_b": 2170.685, "vt_bm": 2170.525, "vt_be": 2168.959, "ft": 2174.404, "ft_b": 2176.187, "sb1": 2173.676, "sb2": 2173.449, "lr": 2173.866, "sl": 2173.101, "vol": 0.9645}, {"t": 1778950860, "dt": "05/16 17:01", "o": 2174.27, "h": 2175.26, "l": 2174.27, "c": 2175.23, "vt_te": 2180.946, "vt_tm": 2180.792, "vt_t": 2179.227, "vt_b": 2170.631, "vt_bm": 2170.372, "vt_be": 2168.911, "ft": 2174.346, "ft_b": 2176.13, "sb1": 2173.601, "sb2": 2173.438, "lr": 2174.426, "sl": 2173.222, "vol": 0.9696}, {"t": 1778950920, "dt": "05/16 17:02", "o": 2175.23, "h": 2175.58, "l": 2175.05, "c": 2175.05, "vt_te": 2180.86, "vt_tm": 2180.67, "vt_t": 2179.148, "vt_b": 2170.586, "vt_bm": 2170.228, "vt_be": 2168.874, "ft": 2174.302, "ft_b": 2176.083, "sb1": 2173.572, "sb2": 2173.473, "lr": 2174.915, "sl": 2173.375, "vol": 0.3396}, {"t": 1778950980, "dt": "05/16 17:03", "o": 2175.13, "h": 2175.42, "l": 2174.94, "c": 2175.42, "vt_te": 2180.783, "vt_tm": 2180.548, "vt_t": 2179.078, "vt_b": 2170.554, "vt_bm": 2170.095, "vt_be": 2168.85, "ft": 2174.275, "ft_b": 2176.052, "sb1": 2173.556, "sb2": 2173.519, "lr": 2175.25, "sl": 2173.546, "vol": 0.604}, {"t": 1778951040, "dt": "05/16 17:04", "o": 2175.43, "h": 2175.8, "l": 2175.43, "c": 2175.8, "vt_te": 2180.714, "vt_tm": 2180.427, "vt_t": 2179.018, "vt_b": 2170.537, "vt_bm": 2169.974, "vt_be": 2168.841, "ft": 2174.263, "ft_b": 2176.035, "sb1": 2173.598, "sb2": 2173.621, "lr": 2175.676, "sl": 2173.739, "vol": 0.9997}, {"t": 1778951100, "dt": "05/16 17:05", "o": 2175.79, "h": 2176.55, "l": 2175.74, "c": 2176.46, "vt_te": 2180.656, "vt_tm": 2180.308, "vt_t": 2178.969, "vt_b": 2170.533, "vt_bm": 2169.864, "vt_be": 2168.846, "ft": 2173.589, "ft_b": 2171.818, "sb1": 2173.713, "sb2": 2173.797, "lr": 2176.165, "sl": 2173.96, "vol": 0.8271}, {"t": 1778951160, "dt": "05/16 17:06", "o": 2176.46, "h": 2176.46, "l": 2176.27, "c": 2176.31, "vt_te": 2180.61, "vt_tm": 2180.192, "vt_t": 2178.932, "vt_b": 2170.543, "vt_bm": 2169.767, "vt_be": 2168.865, "ft": 2173.619, "ft_b": 2171.855, "sb1": 2173.853, "sb2": 2173.995, "lr": 2176.495, "sl": 2174.19, "vol": 0.7891}, {"t": 1778951220, "dt": "05/16 17:07", "o": 2176.31, "h": 2176.31, "l": 2175.9, "c": 2175.9, "vt_te": 2180.578, "vt_tm": 2180.081, "vt_t": 2178.909, "vt_b": 2170.562, "vt_bm": 2169.683, "vt_be": 2168.892, "ft": 2173.659, "ft_b": 2171.9, "sb1": 2173.993, "sb2": 2174.194, "lr": 2176.681, "sl": 2174.417, "vol": 0.9998}, {"t": 1778951280, "dt": "05/16 17:08", "o": 2176.05, "h": 2176.1, "l": 2175.82, "c": 2175.82, "vt_te": 2180.549, "vt_tm": 2179.976, "vt_t": 2178.89, "vt_b": 2170.594, "vt_bm": 2169.612, "vt_be": 2168.935, "ft": 2173.707, "ft_b": 2171.954, "sb1": 2174.325, "sb2": 2174.52, "lr": 2176.694, "sl": 2174.624, "vol": 0.8211}, {"t": 1778951340, "dt": "05/16 17:09", "o": 2175.97, "h": 2176.12, "l": 2175.82, "c": 2175.88, "vt_te": 2180.523, "vt_tm": 2179.878, "vt_t": 2178.876, "vt_b": 2170.637, "vt_bm": 2169.553, "vt_be": 2168.989, "ft": 2173.76, "ft_b": 2172.013, "sb1": 2174.54, "sb2": 2174.729, "lr": 2176.55, "sl": 2174.799, "vol": 0.2999}, {"t": 1778951400, "dt": "05/16 17:10", "o": 2175.88, "h": 2175.88, "l": 2174.97, "c": 2174.98, "vt_te": 2180.504, "vt_tm": 2179.788, "vt_t": 2178.867, "vt_b": 2170.684, "vt_bm": 2169.506, "vt_be": 2169.047, "ft": 2173.81, "ft_b": 2172.063, "sb1": 2174.709, "sb2": 2174.892, "lr": 2176.002, "sl": 2174.908, "vol": 0.9889}, {"t": 1778951460, "dt": "05/16 17:11", "o": 2174.98, "h": 2175.21, "l": 2174.96, "c": 2175.2, "vt_te": 2180.485, "vt_tm": 2179.708, "vt_t": 2178.86, "vt_b": 2170.735, "vt_bm": 2169.472, "vt_be": 2169.11, "ft": 2173.864, "ft_b": 2172.122, "sb1": 2174.865, "sb2": 2175.045, "lr": 2175.66, "sl": 2174.977, "vol": 0.8796}, {"t": 1778951520, "dt": "05/16 17:12", "o": 2175.21, "h": 2175.43, "l": 2175.2, "c": 2175.34, "vt_te": 2180.455, "vt_tm": 2179.636, "vt_t": 2178.846, "vt_b": 2170.798, "vt_bm": 2169.45, "vt_be": 2169.189, "ft": 2173.917, "ft_b": 2172.182, "sb1": 2174.962, "sb2": 2175.141, "lr": 2175.49, "sl": 2175.023, "vol": 0.565}, {"t": 1778951580, "dt": "05/16 17:13", "o": 2175.37, "h": 2175.62, "l": 2175.34, "c": 2175.42, "vt_te": 2180.414, "vt_tm": 2179.575, "vt_t": 2178.823, "vt_b": 2170.872, "vt_bm": 2169.44, "vt_be": 2169.282, "ft": 2173.969, "ft_b": 2172.24, "sb1": 2174.987, "sb2": 2175.163, "lr": 2175.307, "sl": 2175.049, "vol": 0.1785}, {"t": 1778951640, "dt": "05/16 17:14", "o": 2175.4, "h": 2175.95, "l": 2174.67, "c": 2175.95, "vt_te": 2180.369, "vt_tm": 2179.522, "vt_t": 2178.799, "vt_b": 2170.948, "vt_bm": 2169.443, "vt_be": 2169.378, "ft": 2174.016, "ft_b": 2172.282, "sb1": 2174.987, "sb2": 2175.163, "lr": 2175.344, "sl": 2175.076, "vol": 0.4297}, {"t": 1778951700, "dt": "05/16 17:15", "o": 2175.89, "h": 2175.95, "l": 2175.88, "c": 2175.88, "vt_te": 2180.326, "vt_tm": 2179.477, "vt_t": 2178.776, "vt_b": 2171.022, "vt_bm": 2169.471, "vt_be": 2169.471, "ft": 2174.075, "ft_b": 2172.349, "sb1": 2174.987, "sb2": 2175.163, "lr": 2175.403, "sl": 2175.106, "vol": 0.1427}, {"t": 1778951760, "dt": "05/16 17:16", "o": 2175.88, "h": 2175.95, "l": 2175.29, "c": 2175.35, "vt_te": 2180.281, "vt_tm": 2179.439, "vt_t": 2178.75, "vt_b": 2171.097, "vt_bm": 2169.566, "vt_be": 2169.566, "ft": 2174.129, "ft_b": 2172.405, "sb1": 2174.987, "sb2": 2175.163, "lr": 2175.41, "sl": 2175.133, "vol": 0.8029}, {"t": 1778951820, "dt": "05/16 17:17", "o": 2175.37, "h": 2175.38, "l": 2174.62, "c": 2174.8, "vt_te": 2180.237, "vt_tm": 2179.407, "vt_t": 2178.726, "vt_b": 2171.167, "vt_bm": 2169.655, "vt_be": 2169.655, "ft": 2174.177, "ft_b": 2172.455, "sb1": 2174.987, "sb2": 2175.163, "lr": 2175.265, "sl": 2175.145, "vol": 0.7499}, {"t": 1778951880, "dt": "05/16 17:18", "o": 2174.99, "h": 2176.18, "l": 2174.99, "c": 2176.18, "vt_te": 2180.198, "vt_tm": 2179.379, "vt_t": 2178.703, "vt_b": 2171.23, "vt_bm": 2169.735, "vt_be": 2169.735, "ft": 2174.22, "ft_b": 2172.493, "sb1": 2174.987, "sb2": 2175.163, "lr": 2175.553, "sl": 2175.182, "vol": 0.9999}, {"t": 1778951940, "dt": "05/16 17:19", "o": 2176.2, "h": 2176.2, "l": 2175.29, "c": 2176.19, "vt_te": 2180.165, "vt_tm": 2179.354, "vt_t": 2178.685, "vt_b": 2171.286, "vt_bm": 2169.806, "vt_be": 2169.806, "ft": 2174.271, "ft_b": 2172.543, "sb1": 2174.987, "sb2": 2175.163, "lr": 2175.817, "sl": 2175.24, "vol": 0.011}, {"t": 1778952000, "dt": "05/16 17:20", "o": 2176.21, "h": 2176.48, "l": 2176.04, "c": 2176.04, "vt_te": 2180.129, "vt_tm": 2179.33, "vt_t": 2178.665, "vt_b": 2171.345, "vt_bm": 2169.881, "vt_be": 2169.881, "ft": 2174.328, "ft_b": 2172.604, "sb1": 2174.987, "sb2": 2175.163, "lr": 2176.027, "sl": 2175.312, "vol": 0.3863}, {"t": 1778952060, "dt": "05/16 17:21", "o": 2176.04, "h": 2176.04, "l": 2175.77, "c": 2175.8, "vt_te": 2180.097, "vt_tm": 2179.308, "vt_t": 2178.648, "vt_b": 2171.401, "vt_bm": 2169.952, "vt_be": 2169.952, "ft": 2174.386, "ft_b": 2172.669, "sb1": 2174.987, "sb2": 2175.163, "lr": 2175.99, "sl": 2175.373, "vol": 0.8886}, {"t": 1778952120, "dt": "05/16 17:22", "o": 2175.8, "h": 2176.38, "l": 2175.8, "c": 2176.21, "vt_te": 2180.07, "vt_tm": 2179.285, "vt_t": 2178.634, "vt_b": 2171.456, "vt_bm": 2170.02, "vt_be": 2170.02, "ft": 2174.443, "ft_b": 2172.728, "sb1": 2174.987, "sb2": 2175.163, "lr": 2176.087, "sl": 2175.438, "vol": 0.7068}, {"t": 1778952180, "dt": "05/16 17:23", "o": 2176.24, "h": 2176.77, "l": 2176.18, "c": 2176.77, "vt_te": 2180.049, "vt_tm": 2179.262, "vt_t": 2178.625, "vt_b": 2171.509, "vt_bm": 2170.086, "vt_be": 2170.086, "ft": 2174.502, "ft_b": 2172.79, "sb1": 2175.034, "sb2": 2175.208, "lr": 2176.341, "sl": 2175.52, "vol": 0.8982}, {"t": 1778952240, "dt": "05/16 17:24", "o": 2176.69, "h": 2176.93, "l": 2176.48, "c": 2176.76, "vt_te": 2180.035, "vt_tm": 2179.239, "vt_t": 2178.623, "vt_b": 2171.562, "vt_bm": 2170.149, "vt_be": 2170.149, "ft": 2174.568, "ft_b": 2172.859, "sb1": 2175.105, "sb2": 2175.277, "lr": 2176.541, "sl": 2175.613, "vol": 0.1555}, {"t": 1778952300, "dt": "05/16 17:25", "o": 2176.84, "h": 2177.36, "l": 2176.84, "c": 2177.36, "vt_te": 2180.032, "vt_tm": 2179.216, "vt_t": 2178.629, "vt_b": 2171.613, "vt_bm": 2170.21, "vt_be": 2170.21, "ft": 2174.637, "ft_b": 2172.931, "sb1": 2175.233, "sb2": 2175.402, "lr": 2176.968, "sl": 2175.736, "vol": 0.9998}, {"t": 1778952360, "dt": "05/16 17:26", "o": 2177.37, "h": 2177.53, "l": 2177.34, "c": 2177.45, "vt_te": 2180.038, "vt_tm": 2179.193, "vt_t": 2178.642, "vt_b": 2171.666, "vt_bm": 2170.271, "vt_be": 2170.271, "ft": 2174.716, "ft_b": 2173.017, "sb1": 2175.402, "sb2": 2175.565, "lr": 2177.347, "sl": 2175.883, "vol": 0.4208}, {"t": 1778952420, "dt": "05/16 17:27", "o": 2177.48, "h": 2177.48, "l": 2177.32, "c": 2177.44, "vt_te": 2180.047, "vt_tm": 2179.172, "vt_t": 2178.66, "vt_b": 2171.724, "vt_bm": 2170.337, "vt_be": 2170.337, "ft": 2174.801, "ft_b": 2173.109, "sb1": 2175.577, "sb2": 2175.735, "lr": 2177.555, "sl": 2176.035, "vol": 0.2498}, {"t": 1778952480, "dt": "05/16 17:28", "o": 2177.46, "h": 2177.47, "l": 2176.62, "c": 2176.99, "vt_te": 2180.06, "vt_tm": 2179.152, "vt_t": 2178.681, "vt_b": 2171.785, "vt_bm": 2170.406, "vt_be": 2170.406, "ft": 2174.882, "ft_b": 2173.19, "sb1": 2175.753, "sb2": 2175.904, "lr": 2177.424, "sl": 2176.161, "vol": 0.5529}, {"t": 1778952540, "dt": "05/16 17:29", "o": 2176.92, "h": 2177.82, "l": 2176.91, "c": 2177.77, "vt_te": 2180.082, "vt_tm": 2179.136, "vt_t": 2178.709, "vt_b": 2171.847, "vt_bm": 2170.474, "vt_be": 2170.474, "ft": 2174.965, "ft_b": 2173.272, "sb1": 2175.933, "sb2": 2176.082, "lr": 2177.693, "sl": 2176.3, "vol": 0.934}, {"t": 1778952600, "dt": "05/16 17:30", "o": 2177.73, "h": 2177.8, "l": 2177.52, "c": 2177.52, "vt_te": 2180.107, "vt_tm": 2179.124, "vt_t": 2178.741, "vt_b": 2171.911, "vt_bm": 2170.545, "vt_be": 2170.545, "ft": 2175.056, "ft_b": 2173.369, "sb1": 2176.125, "sb2": 2176.27, "lr": 2177.812, "sl": 2176.438, "vol": 0.7497}, {"t": 1778952660, "dt": "05/16 17:31", "o": 2177.49, "h": 2177.49, "l": 2177.21, "c": 2177.24, "vt_te": 2180.135, "vt_tm": 2179.116, "vt_t": 2178.776, "vt_b": 2171.98, "vt_bm": 2170.621, "vt_be": 2170.621, "ft": 2175.148, "ft_b": 2173.466, "sb1": 2176.27, "sb2": 2176.413, "lr": 2177.755, "sl": 2176.557, "vol": 0.8925}, {"t": 1778952720, "dt": "05/16 17:32", "o": 2177.27, "h": 2177.4, "l": 2177.24, "c": 2177.29, "vt_te": 2180.163, "vt_tm": 2179.113, "vt_t": 2178.811, "vt_b": 2172.052, "vt_bm": 2170.7, "vt_be": 2170.7, "ft": 2175.239, "ft_b": 2173.563, "sb1": 2176.391, "sb2": 2176.534, "lr": 2177.615, "sl": 2176.654, "vol": 0.1249}, {"t": 1778952780, "dt": "05/16 17:33", "o": 2177.29, "h": 2177.55, "l": 2177.24, "c": 2177.47, "vt_te": 2180.193, "vt_tm": 2179.115, "vt_t": 2178.848, "vt_b": 2172.124, "vt_bm": 2170.779, "vt_be": 2170.779, "ft": 2175.327, "ft_b": 2173.657, "sb1": 2176.456, "sb2": 2176.597, "lr": 2177.539, "sl": 2176.734, "vol": 0.5805}, {"t": 1778952840, "dt": "05/16 17:34", "o": 2177.47, "h": 2178.17, "l": 2177.45, "c": 2178.17, "vt_te": 2180.226, "vt_tm": 2179.123, "vt_t": 2178.888, "vt_b": 2172.197, "vt_bm": 2170.859, "vt_be": 2170.859, "ft": 2175.415, "ft_b": 2173.746, "sb1": 2176.533, "sb2": 2176.675, "lr": 2177.73, "sl": 2176.825, "vol": 0.9721}, {"t": 1778952900, "dt": "05/16 17:35", "o": 2178.11, "h": 2178.48, "l": 2178.11, "c": 2178.2, "vt_te": 2180.261, "vt_tm": 2179.136, "vt_t": 2178.93, "vt_b": 2172.272, "vt_bm": 2170.94, "vt_be": 2170.94, "ft": 2175.508, "ft_b": 2173.844, "sb1": 2176.648, "sb2": 2176.791, "lr": 2177.865, "sl": 2176.919, "vol": 0.2432}, {"t": 1778952960, "dt": "05/16 17:36", "o": 2178.21, "h": 2178.47, "l": 2178.21, "c": 2178.47, "vt_te": 2180.298, "vt_tm": 2179.155, "vt_t": 2178.974, "vt_b": 2172.35, "vt_bm": 2171.025, "vt_be": 2171.025, "ft": 2175.606, "ft_b": 2173.947, "sb1": 2176.782, "sb2": 2176.923, "lr": 2178.13, "sl": 2177.029, "vol": 0.9996}, {"t": 1778953020, "dt": "05/16 17:37", "o": 2178.44, "h": 2178.56, "l": 2178.36, "c": 2178.42, "vt_te": 2180.336, "vt_tm": 2179.178, "vt_t": 2179.019, "vt_b": 2172.431, "vt_bm": 2171.113, "vt_be": 2171.113, "ft": 2175.707, "ft_b": 2174.055, "sb1": 2176.927, "sb2": 2177.062, "lr": 2178.345, "sl": 2177.149, "vol": 0.1}, {"t": 1778953080, "dt": "05/16 17:38", "o": 2178.43, "h": 2178.43, "l": 2178.06, "c": 2178.11, "vt_te": 2180.374, "vt_tm": 2179.206, "vt_t": 2179.064, "vt_b": 2172.514, "vt_bm": 2171.204, "vt_be": 2171.204, "ft": 2175.807, "ft_b": 2174.159, "sb1": 2177.059, "sb2": 2177.189, "lr": 2178.416, "sl": 2177.264, "vol": 0.8646}, {"t": 1778953140, "dt": "05/16 17:39", "o": 2178.05, "h": 2178.1, "l": 2177.64, "c": 2177.91, "vt_te": 2180.413, "vt_tm": 2179.238, "vt_t": 2179.11, "vt_b": 2172.597, "vt_bm": 2171.294, "vt_be": 2171.294, "ft": 2175.904, "ft_b": 2174.259, "sb1": 2177.191, "sb2": 2177.317, "lr": 2178.31, "sl": 2177.359, "vol": 0.3043}, {"t": 1778953200, "dt": "05/16 17:40", "o": 2177.86, "h": 2177.91, "l": 2177.77, "c": 2177.89, "vt_te": 2180.45, "vt_tm": 2179.274, "vt_t": 2179.155, "vt_b": 2172.68, "vt_bm": 2171.384, "vt_be": 2171.384, "ft": 2175.999, "ft_b": 2174.362, "sb1": 2177.323, "sb2": 2177.444, "lr": 2178.299, "sl": 2177.445, "vol": 0.2141}, {"t": 1778953260, "dt": "05/16 17:41", "o": 2177.84, "h": 2178.1, "l": 2177.84, "c": 2178.0, "vt_te": 2180.486, "vt_tm": 2179.313, "vt_t": 2179.198, "vt_b": 2172.762, "vt_bm": 2171.475, "vt_be": 2171.475, "ft": 2176.091, "ft_b": 2174.459, "sb1": 2177.455, "sb2": 2177.572, "lr": 2178.271, "sl": 2177.52, "vol": 0.6151}, {"t": 1778953320, "dt": "05/16 17:42", "o": 2178.0, "h": 2178.53, "l": 2178.0, "c": 2178.53, "vt_te": 2180.52, "vt_tm": 2179.354, "vt_t": 2179.241, "vt_b": 2172.845, "vt_bm": 2171.566, "vt_be": 2171.566, "ft": 2176.179, "ft_b": 2174.551, "sb1": 2177.533, "sb2": 2177.647, "lr": 2178.339, "sl": 2177.594, "vol": 0.9998}, {"t": 1778953380, "dt": "05/16 17:43", "o": 2178.53, "h": 2178.63, "l": 2178.53, "c": 2178.59, "vt_te": 2180.554, "vt_tm": 2179.398, "vt_t": 2179.283, "vt_b": 2172.929, "vt_bm": 2171.658, "vt_be": 2171.658, "ft": 2176.272, "ft_b": 2174.65, "sb1": 2177.599, "sb2": 2177.707, "lr": 2178.377, "sl": 2177.665, "vol": 0.5994}, {"t": 1778953440, "dt": "05/16 17:44", "o": 2178.59, "h": 2178.59, "l": 2178.44, "c": 2178.44, "vt_te": 2180.587, "vt_tm": 2179.443, "vt_t": 2179.325, "vt_b": 2173.014, "vt_bm": 2171.751, "vt_be": 2171.751, "ft": 2176.363, "ft_b": 2174.748, "sb1": 2177.646, "sb2": 2177.751, "lr": 2178.34, "sl": 2177.727, "vol": 0.9993}, {"t": 1778953500, "dt": "05/16 17:45", "o": 2178.44, "h": 2178.44, "l": 2178.13, "c": 2178.13, "vt_te": 2180.62, "vt_tm": 2179.489, "vt_t": 2179.366, "vt_b": 2173.098, "vt_bm": 2171.845, "vt_be": 2171.845, "ft": 2176.45, "ft_b": 2174.84, "sb1": 2177.678, "sb2": 2177.78, "lr": 2178.289, "sl": 2177.778, "vol": 0.9997}, {"t": 1778953560, "dt": "05/16 17:46", "o": 2178.16, "h": 2178.45, "l": 2177.94, "c": 2178.45, "vt_te": 2180.653, "vt_tm": 2179.537, "vt_t": 2179.408, "vt_b": 2173.182, "vt_bm": 2171.937, "vt_be": 2171.937, "ft": 2176.533, "ft_b": 2174.926, "sb1": 2177.71, "sb2": 2177.81, "lr": 2178.346, "sl": 2177.829, "vol": 0.5685}, {"t": 1778953620, "dt": "05/16 17:47", "o": 2178.45, "h": 2179.09, "l": 2178.45, "c": 2179.09, "vt_te": 2180.687, "vt_tm": 2179.584, "vt_t": 2179.45, "vt_b": 2173.264, "vt_bm": 2172.026, "vt_be": 2172.026, "ft": 2176.616, "ft_b": 2175.01, "sb1": 2177.777, "sb2": 2177.877, "lr": 2178.645, "sl": 2177.904, "vol": 0.9998}, {"t": 1778953680, "dt": "05/16 17:48", "o": 2179.1, "h": 2179.48, "l": 2179.1, "c": 2179.48, "vt_te": 2180.723, "vt_tm": 2179.632, "vt_t": 2179.493, "vt_b": 2173.345, "vt_bm": 2172.116, "vt_be": 2172.116, "ft": 2176.704, "ft_b": 2175.102, "sb1": 2177.902, "sb2": 2178.001, "lr": 2179.03, "sl": 2178.006, "vol": 0.9997}, {"t": 1778953740, "dt": "05/16 17:49", "o": 2179.48, "h": 2179.51, "l": 2179.48, "c": 2179.48, "vt_te": 2180.76, "vt_tm": 2179.68, "vt_t": 2179.538, "vt_b": 2173.429, "vt_bm": 2172.207, "vt_be": 2172.207, "ft": 2176.798, "ft_b": 2175.205, "sb1": 2178.052, "sb2": 2178.147, "lr": 2179.311, "sl": 2178.125, "vol": 0.0}, {"t": 1778953800, "dt": "05/16 17:50", "o": 2179.49, "h": 2179.66, "l": 2179.48, "c": 2179.59, "vt_te": 2180.798, "vt_tm": 2179.728, "vt_t": 2179.584, "vt_b": 2173.514, "vt_bm": 2172.3, "vt_be": 2172.3, "ft": 2176.894, "ft_b": 2175.307, "sb1": 2178.218, "sb2": 2178.31, "lr": 2179.528, "sl": 2178.252, "vol": 0.5552}, {"t": 1778953860, "dt": "05/16 17:51", "o": 2179.66, "h": 2179.66, "l": 2177.8, "c": 2177.8, "vt_te": 2180.842, "vt_tm": 2179.776, "vt_t": 2179.635, "vt_b": 2173.597, "vt_bm": 2172.389, "vt_be": 2172.389, "ft": 2176.973, "ft_b": 2175.375, "sb1": 2178.405, "sb2": 2178.464, "lr": 2179.096, "sl": 2178.329, "vol": 0.9999, "svs": 1}, {"t": 1778953920, "dt": "05/16 17:52", "o": 2177.75, "h": 2178.03, "l": 2177.64, "c": 2178.03, "vt_te": 2180.89, "vt_tm": 2179.824, "vt_t": 2179.688, "vt_b": 2173.675, "vt_bm": 2172.472, "vt_be": 2172.472, "ft": 2177.054, "ft_b": 2175.46, "sb1": 2178.529, "sb2": 2178.56, "lr": 2178.761, "sl": 2178.368, "vol": 0.7178}, {"t": 1778953980, "dt": "05/16 17:53", "o": 2177.93, "h": 2178.17, "l": 2177.49, "c": 2178.17, "vt_te": 2180.938, "vt_tm": 2179.872, "vt_t": 2179.74, "vt_b": 2173.748, "vt_bm": 2172.55, "vt_be": 2172.55, "ft": 2177.124, "ft_b": 2175.531, "sb1": 2178.651, "sb2": 2178.652, "lr": 2178.565, "sl": 2178.386, "vol": 0.3529}, {"t": 1778954040, "dt": "05/16 17:54", "o": 2178.09, "h": 2178.27, "l": 2178.03, "c": 2178.27, "vt_te": 2180.984, "vt_tm": 2179.92, "vt_t": 2179.79, "vt_b": 2173.818, "vt_bm": 2172.624, "vt_be": 2172.624, "ft": 2177.193, "ft_b": 2175.605, "sb1": 2178.773, "sb2": 2178.744, "lr": 2178.429, "sl": 2178.39, "vol": 0.7497}, {"t": 1778954100, "dt": "05/16 17:55", "o": 2178.24, "h": 2178.26, "l": 2178.19, "c": 2178.23, "vt_te": 2181.026, "vt_tm": 2179.969, "vt_t": 2179.836, "vt_b": 2173.886, "vt_bm": 2172.696, "vt_be": 2172.696, "ft": 2177.257, "ft_b": 2175.677, "sb1": 2178.86, "sb2": 2178.799, "lr": 2178.267, "sl": 2178.379, "vol": 0.1427, "ss": 1}, {"t": 1778954160, "dt": "05/16 17:56", "o": 2178.19, "h": 2178.23, "l": 2178.09, "c": 2178.09, "vt_te": 2181.064, "vt_tm": 2180.018, "vt_t": 2179.879, "vt_b": 2173.952, "vt_bm": 2172.767, "vt_be": 2172.767, "ft": 2177.315, "ft_b": 2175.741, "sb1": 2178.889, "sb2": 2178.796, "lr": 2178.014, "sl": 2178.346, "vol": 0.7138}, {"t": 1778954220, "dt": "05/16 17:57", "o": 2178.09, "h": 2178.18, "l": 2177.85, "c": 2177.85, "vt_te": 2181.098, "vt_tm": 2180.069, "vt_t": 2179.918, "vt_b": 2174.016, "vt_bm": 2172.835, "vt_be": 2172.835, "ft": 2177.365, "ft_b": 2175.796, "sb1": 2178.879, "sb2": 2178.759, "lr": 2177.745, "sl": 2178.291, "vol": 0.7271}, {"t": 1778954280, "dt": "05/16 17:58", "o": 2177.82, "h": 2178.16, "l": 2177.82, "c": 2178.05, "vt_te": 2181.128, "vt_tm": 2180.12, "vt_t": 2179.953, "vt_b": 2174.075, "vt_bm": 2172.9, "vt_be": 2172.9, "ft": 2177.409, "ft_b": 2175.845, "sb1": 2178.853, "sb2": 2178.705, "lr": 2177.682, "sl": 2178.236, "vol": 0.6763}, {"t": 1778954340, "dt": "05/16 17:59", "o": 2178.06, "h": 2178.39, "l": 2177.78, "c": 2177.92, "vt_te": 2181.155, "vt_tm": 2180.171, "vt_t": 2179.984, "vt_b": 2174.132, "vt_bm": 2172.961, "vt_be": 2172.961, "ft": 2177.446, "ft_b": 2175.883, "sb1": 2178.774, "sb2": 2178.631, "lr": 2177.697, "sl": 2178.187, "vol": 0.2295}, {"t": 1778954400, "dt": "05/16 18:00", "o": 2178.06, "h": 2178.4, "l": 2177.88, "c": 2178.35, "vt_te": 2181.178, "vt_tm": 2180.223, "vt_t": 2180.013, "vt_b": 2174.184, "vt_bm": 2173.018, "vt_be": 2173.018, "ft": 2177.48, "ft_b": 2175.92, "sb1": 2178.758, "sb2": 2178.615, "lr": 2177.919, "sl": 2178.162, "vol": 0.5576}, {"t": 1778954460, "dt": "05/16 18:01", "o": 2178.35, "h": 2179.67, "l": 2178.33, "c": 2179.65, "vt_te": 2181.204, "vt_tm": 2180.274, "vt_t": 2180.042, "vt_b": 2174.232, "vt_bm": 2173.07, "vt_be": 2173.07, "ft": 2177.512, "ft_b": 2175.946, "sb1": 2178.686, "sb2": 2178.582, "lr": 2178.626, "sl": 2178.205, "vol": 0.9701, "sb": 1}, {"t": 1778954520, "dt": "05/16 18:02", "o": 2179.55, "h": 2179.82, "l": 2179.48, "c": 2179.7, "vt_te": 2181.232, "vt_tm": 2180.325, "vt_t": 2180.073, "vt_b": 2174.279, "vt_bm": 2173.14, "vt_be": 2173.12, "ft": 2177.558, "ft_b": 2175.997, "sb1": 2178.67, "sb2": 2178.6, "lr": 2179.021, "sl": 2178.279, "vol": 0.441}, {"t": 1778954580, "dt": "05/16 18:03", "o": 2179.7, "h": 2179.7, "l": 2179.21, "c": 2179.26, "vt_te": 2181.261, "vt_tm": 2180.374, "vt_t": 2180.106, "vt_b": 2174.327, "vt_bm": 2173.22, "vt_be": 2173.172, "ft": 2177.608, "ft_b": 2176.05, "sb1": 2178.654, "sb2": 2178.619, "lr": 2179.232, "sl": 2178.365, "vol": 0.8978}, {"t": 1778954640, "dt": "05/16 18:04", "o": 2179.28, "h": 2179.31, "l": 2178.07, "c": 2178.07, "vt_te": 2181.293, "vt_tm": 2180.422, "vt_t": 2180.14, "vt_b": 2174.375, "vt_bm": 2173.297, "vt_be": 2173.222, "ft": 2177.65, "ft_b": 2176.087, "sb1": 2178.75, "sb2": 2178.712, "lr": 2179.033, "sl": 2178.426, "vol": 0.9757}, {"t": 1778954700, "dt": "05/16 18:05", "o": 2178.09, "h": 2178.23, "l": 2177.53, "c": 2178.23, "vt_te": 2181.327, "vt_tm": 2180.468, "vt_t": 2180.176, "vt_b": 2174.421, "vt_bm": 2173.371, "vt_be": 2173.27, "ft": 2177.69, "ft_b": 2176.128, "sb1": 2178.801, "sb2": 2178.759, "lr": 2178.908, "sl": 2178.47, "vol": 0.2}, {"t": 1778954760, "dt": "05/16 18:06", "o": 2178.2, "h": 2178.24, "l": 2177.81, "c": 2177.81, "vt_te": 2181.361, "vt_tm": 2180.512, "vt_t": 2180.212, "vt_b": 2174.464, "vt_bm": 2173.441, "vt_be": 2173.314, "ft": 2177.726, "ft_b": 2176.167, "sb1": 2178.844, "sb2": 2178.797, "lr": 2178.644, "sl": 2178.486, "vol": 0.9068}, {"t": 1778954820, "dt": "05/16 18:07", "o": 2177.97, "h": 2177.97, "l": 2176.78, "c": 2176.89, "vt_te": 2181.395, "vt_tm": 2180.554, "vt_t": 2180.246, "vt_b": 2174.502, "vt_bm": 2173.508, "vt_be": 2173.353, "ft": 2177.745, "ft_b": 2176.182, "sb1": 2178.81, "sb2": 2178.756, "lr": 2178.081, "sl": 2178.449, "vol": 0.9075, "ss": 1}, {"t": 1778954880, "dt": "05/16 18:08", "o": 2176.9, "h": 2176.99, "l": 2176.83, "c": 2176.98, "vt_te": 2181.423, "vt_tm": 2180.594, "vt_t": 2180.275, "vt_b": 2174.536, "vt_bm": 2173.573, "vt_be": 2173.388, "ft": 2177.761, "ft_b": 2176.204, "sb1": 2178.732, "sb2": 2178.678, "lr": 2177.557, "sl": 2178.368, "vol": 0.4997}, {"t": 1778954940, "dt": "05/16 18:09", "o": 2176.98, "h": 2177.25, "l": 2176.9, "c": 2177.23, "vt_te": 2181.446, "vt_tm": 2180.633, "vt_t": 2180.299, "vt_b": 2174.565, "vt_bm": 2173.634, "vt_be": 2173.418, "ft": 2177.766, "ft_b": 2176.213, "sb1": 2178.713, "sb2": 2178.62, "lr": 2177.189, "sl": 2178.261, "vol": 0.7141}, {"t": 1778955000, "dt": "05/16 18:10", "o": 2177.19, "h": 2177.19, "l": 2176.96, "c": 2177.15, "vt_te": 2181.458, "vt_tm": 2180.671, "vt_t": 2180.314, "vt_b": 2174.594, "vt_bm": 2173.693, "vt_be": 2173.45, "ft": 2177.765, "ft_b": 2176.217, "sb1": 2178.638, "sb2": 2178.511, "lr": 2176.809, "sl": 2178.129, "vol": 0.1738}, {"t": 1778955060, "dt": "05/16 18:11", "o": 2177.09, "h": 2177.84, "l": 2177.09, "c": 2177.84, "vt_te": 2181.466, "vt_tm": 2180.708, "vt_t": 2180.325, "vt_b": 2174.62, "vt_bm": 2173.749, "vt_be": 2173.479, "ft": 2177.756, "ft_b": 2176.209, "sb1": 2178.563, "sb2": 2178.401, "lr": 2176.762, "sl": 2178.005, "vol": 0.9999}, {"t": 1778955120, "dt": "05/16 18:12", "o": 2177.72, "h": 2177.91, "l": 2177.53, "c": 2177.62, "vt_te": 2181.469, "vt_tm": 2180.744, "vt_t": 2180.332, "vt_b": 2174.642, "vt_bm": 2173.802, "vt_be": 2173.504, "ft": 2177.749, "ft_b": 2176.206, "sb1": 2178.376, "sb2": 2178.217, "lr": 2176.904, "sl": 2177.904, "vol": 0.2631}, {"t": 1778955180, "dt": "05/16 18:13", "o": 2177.61, "h": 2177.67, "l": 2177.56, "c": 2177.58, "vt_te": 2181.467, "vt_tm": 2180.779, "vt_t": 2180.333, "vt_b": 2174.663, "vt_bm": 2173.852, "vt_be": 2173.53, "ft": 2177.742, "ft_b": 2176.206, "sb1": 2178.247, "sb2": 2178.092, "lr": 2177.135, "sl": 2177.835, "vol": 0.2725}, {"t": 1778955240, "dt": "05/16 18:14", "o": 2177.57, "h": 2177.68, "l": 2177.57, "c": 2177.58, "vt_te": 2181.457, "vt_tm": 2180.812, "vt_t": 2180.328, "vt_b": 2174.685, "vt_bm": 2173.9, "vt_be": 2173.556, "ft": 2177.733, "ft_b": 2176.203, "sb1": 2178.127, "sb2": 2177.975, "lr": 2177.382, "sl": 2177.793, "vol": 0.0908}, {"t": 1778955300, "dt": "05/16 18:15", "o": 2177.59, "h": 2178.02, "l": 2177.59, "c": 2178.02, "vt_te": 2181.441, "vt_tm": 2180.843, "vt_t": 2180.318, "vt_b": 2174.704, "vt_bm": 2173.945, "vt_be": 2173.581, "ft": 2177.722, "ft_b": 2176.196, "sb1": 2178.085, "sb2": 2177.937, "lr": 2177.63, "sl": 2177.779, "vol": 0.9998}, {"t": 1778955360, "dt": "05/16 18:16", "o": 2177.97, "h": 2178.02, "l": 2177.63, "c": 2177.72, "vt_te": 2181.422, "vt_tm": 2180.871, "vt_t": 2180.305, "vt_b": 2174.722, "vt_bm": 2173.987, "vt_be": 2173.606, "ft": 2177.712, "ft_b": 2176.189, "sb1": 2178.085, "sb2": 2177.937, "lr": 2177.813, "sl": 2177.782, "vol": 0.6409, "sb": 1}, {"t": 1778955420, "dt": "05/16 18:17", "o": 2177.75, "h": 2177.75, "l": 2176.94, "c": 2176.97, "vt_te": 2181.398, "vt_tm": 2180.896, "vt_t": 2180.288, "vt_b": 2174.741, "vt_bm": 2174.026, "vt_be": 2173.632, "ft": 2177.696, "ft_b": 2176.172, "sb1": 2178.085, "sb2": 2177.937, "lr": 2177.704, "sl": 2177.775, "vol": 0.9628, "ss": 1}, {"t": 1778955480, "dt": "05/16 18:18", "o": 2176.97, "h": 2176.97, "l": 2176.12, "c": 2176.17, "vt_te": 2181.372, "vt_tm": 2180.916, "vt_t": 2180.269, "vt_b": 2174.757, "vt_bm": 2174.063, "vt_be": 2173.654, "ft": 2177.671, "ft_b": 2176.147, "sb1": 2178.002, "sb2": 2177.855, "lr": 2177.212, "sl": 2177.723, "vol": 0.9411}, {"t": 1778955540, "dt": "05/16 18:19", "o": 2176.18, "h": 2176.28, "l": 2176.18, "c": 2176.28, "vt_te": 2181.343, "vt_tm": 2180.932, "vt_t": 2180.248, "vt_b": 2174.768, "vt_bm": 2174.097, "vt_be": 2173.672, "ft": 2177.643, "ft_b": 2176.125, "sb1": 2177.891, "sb2": 2177.747, "lr": 2176.804, "sl": 2177.64, "vol": 0.999}, {"t": 1778955600, "dt": "05/16 18:20", "o": 2176.28, "h": 2176.48, "l": 2176.25, "c": 2176.33, "vt_te": 2181.31, "vt_tm": 2180.943, "vt_t": 2180.222, "vt_b": 2174.777, "vt_bm": 2174.128, "vt_be": 2173.688, "ft": 2177.607, "ft_b": 2176.094, "sb1": 2177.779, "sb2": 2177.638, "lr": 2176.489, "sl": 2177.535, "vol": 0.2173}, {"t": 1778955660, "dt": "05/16 18:21", "o": 2176.25, "h": 2176.33, "l": 2175.6, "c": 2175.67, "vt_te": 2181.275, "vt_tm": 2180.948, "vt_t": 2180.193, "vt_b": 2174.782, "vt_bm": 2174.157, "vt_be": 2173.699, "ft": 2178.157, "ft_b": 2179.669, "sb1": 2177.618, "sb2": 2177.479, "lr": 2175.99, "sl": 2177.395, "vol": 0.7944}, {"t": 1778955720, "dt": "05/16 18:22", "o": 2175.67, "h": 2176.3, "l": 2175.67, "c": 2176.26, "vt_te": 2181.24, "vt_tm": 2180.948, "vt_t": 2180.163, "vt_b": 2174.781, "vt_bm": 2174.184, "vt_be": 2173.704, "ft": 2178.104, "ft_b": 2179.615, "sb1": 2177.458, "sb2": 2177.32, "lr": 2175.872, "sl": 2177.256, "vol": 0.9364}, {"t": 1778955780, "dt": "05/16 18:23", "o": 2176.26, "h": 2176.36, "l": 2176.24, "c": 2176.24, "vt_te": 2181.203, "vt_tm": 2180.943, "vt_t": 2180.131, "vt_b": 2174.775, "vt_bm": 2174.208, "vt_be": 2173.703, "ft": 2178.045, "ft_b": 2179.55, "sb1": 2177.297, "sb2": 2177.161, "lr": 2175.779, "sl": 2177.122, "vol": 0.1665}, {"t": 1778955840, "dt": "05/16 18:24", "o": 2176.24, "h": 2176.3, "l": 2176.18, "c": 2176.23, "vt_te": 2181.161, "vt_tm": 2180.933, "vt_t": 2180.095, "vt_b": 2174.767, "vt_bm": 2174.23, "vt_be": 2173.701, "ft": 2177.984, "ft_b": 2179.483, "sb1": 2177.137, "sb2": 2177.002, "lr": 2175.739, "sl": 2176.996, "vol": 0.0833}, {"t": 1778955900, "dt": "05/16 18:25", "o": 2176.2, "h": 2176.52, "l": 2176.15, "c": 2176.48, "vt_te": 2181.116, "vt_tm": 2180.919, "vt_t": 2180.056, "vt_b": 2174.756, "vt_bm": 2174.25, "vt_be": 2173.696, "ft": 2177.925, "ft_b": 2179.42, "sb1": 2176.976, "sb2": 2176.843, "lr": 2175.839, "sl": 2176.891, "vol": 0.7566}, {"t": 1778955960, "dt": "05/16 18:26", "o": 2176.44, "h": 2176.5, "l": 2176.01, "c": 2176.16, "vt_te": 2181.07, "vt_tm": 2180.9, "vt_t": 2180.015, "vt_b": 2174.743, "vt_bm": 2174.267, "vt_be": 2173.688, "ft": 2177.867, "ft_b": 2179.359, "sb1": 2176.898, "sb2": 2176.766, "lr": 2175.968, "sl": 2176.807, "vol": 0.5713}, {"t": 1778956020, "dt": "05/16 18:27", "o": 2176.11, "h": 2176.48, "l": 2176.11, "c": 2176.48, "vt_te": 2181.023, "vt_tm": 2180.878, "vt_t": 2179.973, "vt_b": 2174.726, "vt_bm": 2174.282, "vt_be": 2173.677, "ft": 2177.808, "ft_b": 2179.296, "sb1": 2176.849, "sb2": 2176.716, "lr": 2176.228, "sl": 2176.754, "vol": 0.9997}, {"t": 1778956080, "dt": "05/16 18:28", "o": 2176.47, "h": 2177.1, "l": 2176.47, "c": 2177.1, "vt_te": 2180.976, "vt_tm": 2180.852, "vt_t": 2179.932, "vt_b": 2174.708, "vt_bm": 2174.293, "vt_be": 2173.663, "ft": 2177.755, "ft_b": 2179.242, "sb1": 2176.704, "sb2": 2176.601, "lr": 2176.606, "sl": 2176.741, "vol": 0.9998}, {"t": 1778956140, "dt": "05/16 18:29", "o": 2177.12, "h": 2177.35, "l": 2177.07, "c": 2177.29, "vt_te": 2180.931, "vt_tm": 2180.824, "vt_t": 2179.891, "vt_b": 2174.69, "vt_bm": 2174.301, "vt_be": 2173.65, "ft": 2177.706, "ft_b": 2179.189, "sb1": 2176.654, "sb2": 2176.581, "lr": 2176.893, "sl": 2176.755, "vol": 0.6069, "sb": 1}, {"t": 1778956200, "dt": "05/16 18:30", "o": 2177.29, "h": 2177.36, "l": 2177.17, "c": 2177.36, "vt_te": 2180.888, "vt_tm": 2180.792, "vt_t": 2179.852, "vt_b": 2174.675, "vt_bm": 2174.305, "vt_be": 2173.639, "ft": 2177.664, "ft_b": 2179.141, "sb1": 2176.616, "sb2": 2176.572, "lr": 2177.171, "sl": 2176.793, "vol": 0.3682}, {"t": 1778956260, "dt": "05/16 18:31", "o": 2177.34, "h": 2178.04, "l": 2177.34, "c": 2178.04, "vt_te": 2180.849, "vt_tm": 2180.757, "vt_t": 2179.818, "vt_b": 2174.663, "vt_bm": 2174.306, "vt_be": 2173.633, "ft": 2177.635, "ft_b": 2179.112, "sb1": 2176.637, "sb2": 2176.625, "lr": 2177.625, "sl": 2176.868, "vol": 0.9999}, {"t": 1778956320, "dt": "05/16 18:32", "o": 2178.0, "h": 2178.48, "l": 2178.0, "c": 2178.42, "vt_te": 2180.817, "vt_tm": 2180.72, "vt_t": 2179.79, "vt_b": 2174.657, "vt_bm": 2174.304, "vt_be": 2173.631, "ft": 2177.615, "ft_b": 2179.09, "sb1": 2176.718, "sb2": 2176.738, "lr": 2178.003, "sl": 2176.971, "vol": 0.8748}, {"t": 1778956380, "dt": "05/16 18:33", "o": 2178.44, "h": 2178.48, "l": 2178.34, "c": 2178.34, "vt_te": 2180.792, "vt_tm": 2180.681, "vt_t": 2179.77, "vt_b": 2174.658, "vt_bm": 2174.299, "vt_be": 2173.635, "ft": 2177.604, "ft_b": 2179.072, "sb1": 2176.816, "sb2": 2176.865, "lr": 2178.338, "sl": 2177.096, "vol": 0.7138}, {"t": 1778956440, "dt": "05/16 18:34", "o": 2178.34, "h": 2178.44, "l": 2178.34, "c": 2178.43, "vt_te": 2180.772, "vt_tm": 2180.641, "vt_t": 2179.755, "vt_b": 2174.666, "vt_bm": 2174.291, "vt_be": 2173.649, "ft": 2177.602, "ft_b": 2179.064, "sb1": 2176.923, "sb2": 2177.001, "lr": 2178.603, "sl": 2177.233, "vol": 0.8991}, {"t": 1778956500, "dt": "05/16 18:35", "o": 2178.43, "h": 2178.44, "l": 2178.38, "c": 2178.42, "vt_te": 2180.757, "vt_tm": 2180.6, "vt_t": 2179.745, "vt_b": 2174.683, "vt_bm": 2174.281, "vt_be": 2173.671, "ft": 2177.608, "ft_b": 2179.063, "sb1": 2177.039, "sb2": 2177.145, "lr": 2178.763, "sl": 2177.372, "vol": 0.1664}, {"t": 1778956560, "dt": "05/16 18:36", "o": 2178.42, "h": 2178.43, "l": 2178.36, "c": 2178.43, "vt_te": 2180.746, "vt_tm": 2180.56, "vt_t": 2179.74, "vt_b": 2174.707, "vt_bm": 2174.271, "vt_be": 2173.7, "ft": 2177.621, "ft_b": 2179.069, "sb1": 2177.258, "sb2": 2177.358, "lr": 2178.873, "sl": 2177.508, "vol": 0.1427}, {"t": 1778956620, "dt": "05/16 18:37", "o": 2178.45, "h": 2178.46, "l": 2177.41, "c": 2177.45, "vt_te": 2180.738, "vt_tm": 2180.52, "vt_t": 2179.738, "vt_b": 2174.736, "vt_bm": 2174.261, "vt_be": 2173.735, "ft": 2177.643, "ft_b": 2179.094, "sb1": 2177.523, "sb2": 2177.594, "lr": 2178.524, "sl": 2177.601, "vol": 0.9523}, {"t": 1778956680, "dt": "05/16 18:38", "o": 2177.47, "h": 2177.72, "l": 2177.42, "c": 2177.67, "vt_te": 2180.734, "vt_tm": 2180.483, "vt_t": 2179.74, "vt_b": 2174.767, "vt_bm": 2174.253, "vt_be": 2173.773, "ft": 2177.658, "ft_b": 2179.105, "sb1": 2177.753, "sb2": 2177.799, "lr": 2178.244, "sl": 2177.659, "vol": 0.6664}, {"t": 1778956740, "dt": "05/16 18:39", "o": 2177.65, "h": 2177.67, "l": 2177.26, "c": 2177.26, "vt_te": 2180.731, "vt_tm": 2180.448, "vt_t": 2179.743, "vt_b": 2174.8, "vt_bm": 2174.248, "vt_be": 2173.812, "ft": 2177.672, "ft_b": 2179.116, "sb1": 2177.901, "sb2": 2177.919, "lr": 2177.893, "sl": 2177.68, "vol": 0.951}, {"t": 1778956800, "dt": "05/16 18:40", "o": 2177.31, "h": 2177.56, "l": 2177.13, "c": 2177.15, "vt_te": 2180.729, "vt_tm": 2180.417, "vt_t": 2179.746, "vt_b": 2174.833, "vt_bm": 2174.246, "vt_be": 2173.851, "ft": 2177.682, "ft_b": 2179.124, "sb1": 2177.975, "sb2": 2177.966, "lr": 2177.534, "sl": 2177.667, "vol": 0.372, "ss": 1}, {"t": 1778956860, "dt": "05/16 18:41", "o": 2177.15, "h": 2177.3, "l": 2177.05, "c": 2177.27, "vt_te": 2180.726, "vt_tm": 2180.389, "vt_t": 2179.749, "vt_b": 2174.866, "vt_bm": 2174.248, "vt_be": 2173.889, "ft": 2177.688, "ft_b": 2179.125, "sb1": 2178.02, "sb2": 2177.985, "lr": 2177.232, "sl": 2177.627, "vol": 0.4798}, {"t": 1778956920, "dt": "05/16 18:42", "o": 2177.27, "h": 2177.32, "l": 2177.16, "c": 2177.31, "vt_te": 2180.72, "vt_tm": 2180.367, "vt_t": 2179.75, "vt_b": 2174.897, "vt_bm": 2174.256, "vt_be": 2173.926, "ft": 2177.691, "ft_b": 2179.122, "sb1": 2178.055, "sb2": 2177.996, "lr": 2177.07, "sl": 2177.577, "vol": 0.2498}, {"t": 1778956980, "dt": "05/16 18:43", "o": 2177.31, "h": 2179.06, "l": 2177.25, "c": 2178.95, "vt_te": 2180.719, "vt_tm": 2180.348, "vt_t": 2179.753, "vt_b": 2174.924, "vt_bm": 2174.268, "vt_be": 2173.958, "ft": 2177.712, "ft_b": 2179.154, "sb1": 2178.025, "sb2": 2177.978, "lr": 2177.533, "sl": 2177.573, "vol": 0.906}, {"t": 1778957040, "dt": "05/16 18:44", "o": 2178.95, "h": 2179.09, "l": 2178.36, "c": 2178.36, "vt_te": 2180.724, "vt_tm": 2180.334, "vt_t": 2179.762, "vt_b": 2174.948, "vt_bm": 2174.286, "vt_be": 2173.985, "ft": 2177.731, "ft_b": 2179.173, "sb1": 2178.004, "sb2": 2177.968, "lr": 2177.77, "sl": 2177.591, "vol": 0.8081, "sb": 1}, {"t": 1778957100, "dt": "05/16 18:45", "o": 2178.36, "h": 2178.39, "l": 2178.3, "c": 2178.33, "vt_te": 2180.732, "vt_tm": 2180.323, "vt_t": 2179.772, "vt_b": 2174.972, "vt_bm": 2174.308, "vt_be": 2174.012, "ft": 2177.749, "ft_b": 2179.185, "sb1": 2177.892, "sb2": 2177.892, "lr": 2178.012, "sl": 2177.629, "vol": 0.333}, {"t": 1778957160, "dt": "05/16 18:46", "o": 2178.33, "h": 2178.5, "l": 2178.32, "c": 2178.5, "vt_te": 2180.737, "vt_tm": 2180.316, "vt_t": 2179.78, "vt_b": 2174.998, "vt_bm": 2174.333, "vt_be": 2174.042, "ft": 2177.771, "ft_b": 2179.201, "sb1": 2177.801, "sb2": 2177.835, "lr": 2178.311, "sl": 2177.691, "vol": 0.9439}, {"t": 1778957220, "dt": "05/16 18:47", "o": 2178.5, "h": 2178.78, "l": 2178.5, "c": 2178.71, "vt_te": 2180.743, "vt_tm": 2180.313, "vt_t": 2179.79, "vt_b": 2175.025, "vt_bm": 2174.362, "vt_be": 2174.072, "ft": 2177.798, "ft_b": 2179.224, "sb1": 2177.763, "sb2": 2177.827, "lr": 2178.675, "sl": 2177.78, "vol": 0.7497}, {"t": 1778957280, "dt": "05/16 18:48", "o": 2178.74, "h": 2179.4, "l": 2178.66, "c": 2179.4, "vt_te": 2180.753, "vt_tm": 2180.311, "vt_t": 2179.803, "vt_b": 2175.053, "vt_bm": 2174.392, "vt_be": 2174.103, "ft": 2177.261, "ft_b": 2175.835, "sb1": 2177.79, "sb2": 2177.883, "lr": 2179.068, "sl": 2177.897, "vol": 0.8918}, {"t": 1778957340, "dt": "05/16 18:49", "o": 2179.44, "h": 2179.69, "l": 2179.16, "c": 2179.16, "vt_te": 2180.769, "vt_tm": 2180.312, "vt_t": 2179.821, "vt_b": 2175.083, "vt_bm": 2174.424, "vt_be": 2174.135, "ft": 2177.303, "ft_b": 2175.879, "sb1": 2177.852, "sb2": 2177.975, "lr": 2179.335, "sl": 2178.028, "vol": 0.5282}, {"t": 1778957400, "dt": "05/16 18:50", "o": 2179.19, "h": 2180.35, "l": 2179.17, "c": 2180.35, "vt_te": 2180.795, "vt_tm": 2180.315, "vt_t": 2179.848, "vt_b": 2175.113, "vt_bm": 2174.457, "vt_be": 2174.166, "ft": 2177.35, "ft_b": 2175.92, "sb1": 2177.974, "sb2": 2178.13, "lr": 2179.84, "sl": 2178.193, "vol": 0.983}, {"t": 1778957460, "dt": "05/16 18:51", "o": 2180.07, "h": 2180.96, "l": 2180.02, "c": 2180.95, "vt_te": 2180.832, "vt_tm": 2180.32, "vt_t": 2179.885, "vt_b": 2175.147, "vt_bm": 2174.489, "vt_be": 2174.2, "ft": 2177.412, "ft_b": 2175.98, "sb1": 2178.227, "sb2": 2178.381, "lr": 2180.374, "sl": 2178.391, "vol": 0.9361}, {"t": 1778957520, "dt": "05/16 18:52", "o": 2180.97, "h": 2183.33, "l": 2180.95, "c": 2182.77, "vt_te": 2180.889, "vt_tm": 2180.326, "vt_t": 2179.939, "vt_b": 2175.187, "vt_bm": 2174.522, "vt_be": 2174.237, "ft": 2177.483, "ft_b": 2176.034, "sb1": 2178.643, "sb2": 2178.81, "lr": 2181.337, "sl": 2178.659, "vol": 0.7563}, {"t": 1778957580, "dt": "05/16 18:53", "o": 2182.72, "h": 2183.18, "l": 2181.78, "c": 2181.83, "vt_te": 2180.97, "vt_tm": 2180.336, "vt_t": 2180.014, "vt_b": 2175.233, "vt_bm": 2174.554, "vt_be": 2174.277, "ft": 2177.581, "ft_b": 2176.126, "sb1": 2179.058, "sb2": 2179.238, "lr": 2181.758, "sl": 2178.941, "vol": 0.6357}, {"t": 1778957640, "dt": "05/16 18:54", "o": 2181.88, "h": 2181.9, "l": 2180.88, "c": 2180.92, "vt_te": 2181.072, "vt_tm": 2180.348, "vt_t": 2180.107, "vt_b": 2175.286, "vt_bm": 2174.586, "vt_be": 2174.322, "ft": 2177.692, "ft_b": 2176.235, "sb1": 2179.473, "sb2": 2179.667, "lr": 2181.982, "sl": 2179.217, "vol": 0.9411}, {"t": 1778957700, "dt": "05/16 18:55", "o": 2180.89, "h": 2181.26, "l": 2180.89, "c": 2181.26, "vt_te": 2181.184, "vt_tm": 2180.365, "vt_t": 2180.211, "vt_b": 2175.346, "vt_bm": 2174.618, "vt_be": 2174.374, "ft": 2177.813, "ft_b": 2176.359, "sb1": 2179.86, "sb2": 2180.069, "lr": 2182.117, "sl": 2179.481, "vol": 0.9997}, {"t": 1778957760, "dt": "05/16 18:56", "o": 2181.23, "h": 2181.28, "l": 2181.18, "c": 2181.28, "vt_te": 2181.302, "vt_tm": 2180.388, "vt_t": 2180.321, "vt_b": 2175.413, "vt_bm": 2174.651, "vt_be": 2174.432, "ft": 2177.941, "ft_b": 2176.493, "sb1": 2180.195, "sb2": 2180.422, "lr": 2182.122, "sl": 2179.721, "vol": 0.4995}, {"t": 1778957820, "dt": "05/16 18:57", "o": 2181.19, "h": 2181.19, "l": 2180.2, "c": 2180.21, "vt_te": 2181.424, "vt_tm": 2180.434, "vt_t": 2180.434, "vt_b": 2175.485, "vt_bm": 2174.686, "vt_be": 2174.495, "ft": 2178.059, "ft_b": 2176.608, "sb1": 2180.643, "sb2": 2180.827, "lr": 2181.683, "sl": 2179.899, "vol": 0.9898, "svs": 1}, {"t": 1778957880, "dt": "05/16 18:58", "o": 2180.19, "h": 2180.33, "l": 2180.18, "c": 2180.28, "vt_te": 2181.546, "vt_tm": 2180.548, "vt_t": 2180.548, "vt_b": 2175.558, "vt_bm": 2174.724, "vt_be": 2174.56, "ft": 2178.179, "ft_b": 2176.733, "sb1": 2180.986, "sb2": 2181.128, "lr": 2181.226, "sl": 2180.02, "vol": 0.5996}, {"t": 1778957940, "dt": "05/16 18:59", "o": 2180.27, "h": 2180.4, "l": 2180.22, "c": 2180.34, "vt_te": 2181.666, "vt_tm": 2180.661, "vt_t": 2180.661, "vt_b": 2175.634, "vt_bm": 2174.764, "vt_be": 2174.628, "ft": 2178.294, "ft_b": 2176.853, "sb1": 2181.247, "sb2": 2181.349, "lr": 2180.843, "sl": 2180.095, "vol": 0.3887}, {"t": 1778958000, "dt": "05/16 19:00", "o": 2180.34, "h": 2180.45, "l": 2180.25, "c": 2180.28, "vt_te": 2181.78, "vt_tm": 2180.769, "vt_t": 2180.769, "vt_b": 2175.711, "vt_bm": 2174.809, "vt_be": 2174.7, "ft": 2178.403, "ft_b": 2176.967, "sb1": 2181.319, "sb2": 2181.369, "lr": 2180.355, "sl": 2180.118, "vol": 0.2999}, {"t": 1778958060, "dt": "05/16 19:01", "o": 2180.28, "h": 2180.52, "l": 2180.04, "c": 2180.04, "vt_te": 2181.887, "vt_tm": 2180.871, "vt_t": 2180.871, "vt_b": 2175.789, "vt_bm": 2174.858, "vt_be": 2174.772, "ft": 2178.503, "ft_b": 2177.07, "sb1": 2181.373, "sb2": 2181.37, "lr": 2179.955, "sl": 2180.103, "vol": 0.4999, "ss": 1}, {"t": 1778958120, "dt": "05/16 19:02", "o": 2180.09, "h": 2180.11, "l": 2179.68, "c": 2179.68, "vt_te": 2181.985, "vt_tm": 2180.965, "vt_t": 2180.965, "vt_b": 2175.865, "vt_bm": 2174.912, "vt_be": 2174.845, "ft": 2178.595, "ft_b": 2177.165, "sb1": 2181.375, "sb2": 2181.321, "lr": 2179.564, "sl": 2180.054, "vol": 0.9533}, {"t": 1778958180, "dt": "05/16 19:03", "o": 2179.55, "h": 2179.72, "l": 2179.4, "c": 2179.72, "vt_te": 2182.072, "vt_tm": 2181.05, "vt_t": 2181.05, "vt_b": 2175.939, "vt_bm": 2174.97, "vt_be": 2174.917, "ft": 2178.68, "ft_b": 2177.254, "sb1": 2181.344, "sb2": 2181.238, "lr": 2179.575, "sl": 2180.011, "vol": 0.5311}, {"t": 1778958240, "dt": "05/16 19:04", "o": 2179.7, "h": 2180.41, "l": 2179.7, "c": 2180.4, "vt_te": 2182.146, "vt_tm": 2181.123, "vt_t": 2181.123, "vt_b": 2176.01, "vt_bm": 2175.034, "vt_be": 2174.987, "ft": 2178.755, "ft_b": 2177.329, "sb1": 2181.313, "sb2": 2181.155, "lr": 2179.769, "sl": 2179.989, "vol": 0.9858}, {"t": 1778958300, "dt": "05/16 19:05", "o": 2180.39, "h": 2180.4, "l": 2180.28, "c": 2180.33, "vt_te": 2182.208, "vt_tm": 2181.186, "vt_t": 2181.186, "vt_b": 2176.078, "vt_bm": 2175.101, "vt_be": 2175.056, "ft": 2178.833, "ft_b": 2177.413, "sb1": 2181.147, "sb2": 2180.996, "lr": 2179.841, "sl": 2179.975, "vol": 0.4996}, {"t": 1778958360, "dt": "05/16 19:06", "o": 2180.33, "h": 2180.34, "l": 2180.2, "c": 2180.22, "vt_te": 2182.256, "vt_tm": 2181.237, "vt_t": 2181.237, "vt_b": 2176.144, "vt_bm": 2175.173, "vt_be": 2175.125, "ft": 2178.907, "ft_b": 2177.493, "sb1": 2181.026, "sb2": 2180.877, "lr": 2179.966, "sl": 2179.975, "vol": 0.7852}, {"t": 1778958420, "dt": "05/16 19:07", "o": 2180.27, "h": 2180.46, "l": 2180.23, "c": 2180.4, "vt_te": 2182.294, "vt_tm": 2181.28, "vt_t": 2181.28, "vt_b": 2176.208, "vt_bm": 2175.247, "vt_be": 2175.193, "ft": 2178.977, "ft_b": 2177.567, "sb1": 2180.912, "sb2": 2180.765, "lr": 2180.2, "sl": 2179.995, "vol": 0.565, "sb": 1}, {"t": 1778958480, "dt": "05/16 19:08", "o": 2180.46, "h": 2180.52, "l": 2180.25, "c": 2180.47, "vt_te": 2182.326, "vt_tm": 2181.337, "vt_t": 2181.317, "vt_b": 2176.269, "vt_bm": 2175.324, "vt_be": 2175.26, "ft": 2179.044, "ft_b": 2177.639, "sb1": 2180.808, "sb2": 2180.662, "lr": 2180.301, "sl": 2180.023, "vol": 0.037}, {"t": 1778958540, "dt": "05/16 19:09", "o": 2180.47, "h": 2180.47, "l": 2180.0, "c": 2180.07, "vt_te": 2182.354, "vt_tm": 2181.442, "vt_t": 2181.35, "vt_b": 2176.328, "vt_bm": 2175.402, "vt_be": 2175.324, "ft": 2179.106, "ft_b": 2177.703, "sb1": 2180.724, "sb2": 2180.578, "lr": 2180.276, "sl": 2180.046, "vol": 0.8509}, {"t": 1778958600, "dt": "05/16 19:10", "o": 2180.07, "h": 2180.07, "l": 2179.96, "c": 2179.97, "vt_te": 2182.379, "vt_tm": 2181.541, "vt_t": 2181.38, "vt_b": 2176.385, "vt_bm": 2175.48, "vt_be": 2175.386, "ft": 2179.165, "ft_b": 2177.768, "sb1": 2180.69, "sb2": 2180.544, "lr": 2180.24, "sl": 2180.064, "vol": 0.9083}];
+var SIGNALS = [{"t": 1778941140, "dt": "05/16 14:19", "type": "Buy", "p": 2174.65}, {"t": 1778942820, "dt": "05/16 14:47", "type": "VSell", "p": 2177.98}, {"t": 1778943120, "dt": "05/16 14:52", "type": "Sell", "p": 2179.1}, {"t": 1778943600, "dt": "05/16 15:00", "type": "Buy", "p": 2179.55}, {"t": 1778943780, "dt": "05/16 15:03", "type": "VSell", "p": 2181.42}, {"t": 1778944200, "dt": "05/16 15:10", "type": "Sell", "p": 2178.94}, {"t": 1778945400, "dt": "05/16 15:30", "type": "Buy", "p": 2177.78}, {"t": 1778946780, "dt": "05/16 15:53", "type": "Sell", "p": 2179.12}, {"t": 1778947440, "dt": "05/16 16:04", "type": "Buy", "p": 2181.43}, {"t": 1778947620, "dt": "05/16 16:07", "type": "Sell", "p": 2177.71}, {"t": 1778947920, "dt": "05/16 16:12", "type": "VBuy", "p": 2175.32}, {"t": 1778948400, "dt": "05/16 16:20", "type": "Buy", "p": 2175.81}, {"t": 1778948520, "dt": "05/16 16:22", "type": "Sell", "p": 2175.54}, {"t": 1778949000, "dt": "05/16 16:30", "type": "Buy", "p": 2176.49}, {"t": 1778949180, "dt": "05/16 16:33", "type": "Sell", "p": 2175.1}, {"t": 1778949960, "dt": "05/16 16:46", "type": "VBuy", "p": 2172.61}, {"t": 1778950020, "dt": "05/16 16:47", "type": "Dip", "p": 2170.33}, {"t": 1778950380, "dt": "05/16 16:53", "type": "Dip", "p": 2169.38}, {"t": 1778950740, "dt": "05/16 16:59", "type": "Buy", "p": 2173.09}, {"t": 1778953860, "dt": "05/16 17:51", "type": "VSell", "p": 2177.8}, {"t": 1778954100, "dt": "05/16 17:55", "type": "Sell", "p": 2178.23}, {"t": 1778954460, "dt": "05/16 18:01", "type": "Buy", "p": 2179.65}, {"t": 1778954820, "dt": "05/16 18:07", "type": "Sell", "p": 2176.89}, {"t": 1778955360, "dt": "05/16 18:16", "type": "Buy", "p": 2177.72}, {"t": 1778955420, "dt": "05/16 18:17", "type": "Sell", "p": 2176.97}, {"t": 1778956140, "dt": "05/16 18:29", "type": "Buy", "p": 2177.29}, {"t": 1778956800, "dt": "05/16 18:40", "type": "Sell", "p": 2177.15}, {"t": 1778957040, "dt": "05/16 18:44", "type": "Buy", "p": 2178.36}, {"t": 1778957820, "dt": "05/16 18:57", "type": "VSell", "p": 2180.21}, {"t": 1778958060, "dt": "05/16 19:01", "type": "Sell", "p": 2180.04}, {"t": 1778958420, "dt": "05/16 19:07", "type": "Buy", "p": 2180.4}];
+var META    = {"pair": "ETH/USD", "tf": "M1", "last_dt": "05/16 19:10", "price": 2179.97, "chg": -0.0046, "direction": "SELL", "confidence": 32.5, "total_score": -3.5, "ft_bull": false, "sb_bull": false, "lr_bull": true, "zone_pct": 65.6, "liq_zone": "\u0645\u0646\u0637\u0642\u0629 \u0628\u064a\u0639 \u0645\u062d\u062a\u0645\u0644\u0629", "scores": {"flowtrend": -1, "smartband": -1, "linreg": 1, "voltix": -1, "momentum": 0, "signals": 0, "candle": -1}, "support": [2175.386, 2175.48, 2176.385], "resist": [2181.38, 2181.541, 2182.379], "sl": 2182.482, "tp1": 2181.38, "tp2": 2176.385, "tp3": 2175.386, "rr1": 0.56, "atr": 0.343};
+
+var chartInstances = {};
+
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active')});
+  document.querySelectorAll('.nav-btn').forEach(function(b){b.classList.remove('active')});
+  document.getElementById('page-'+id).classList.add('active');
+  if(el) el.classList.add('active');
+  if(id==='sig') renderSignalsPage();
+}
+
+function renderAll() {
+  renderDecision();
+  renderZoneBar();
+  renderSLTP();
+  renderMainChart();
+}
+
+function renderDecision() {
+  var d = META.direction;
+  var card = document.getElementById('decCard');
+  card.className = 'decision-card ' + (d==='BUY'?'buy':d==='SELL'?'sell':'neutral');
+
+  document.getElementById('decTime').textContent = META.last_dt + ' · ' + META.tf;
+  document.getElementById('decPrice').textContent = META.price.toFixed(2);
+
+  var chgEl = document.getElementById('decChg');
+  chgEl.textContent = (META.chg>=0?'+':'') + META.chg.toFixed(4) + '%';
+  chgEl.style.color = META.chg>0?'var(--buy)':META.chg<0?'var(--sell)':'var(--muted)';
+
+  var dirEl = document.getElementById('decDir');
+  dirEl.textContent = d==='BUY'?'شراء ▲':d==='SELL'?'بيع ▼':'محايد ◆';
+  dirEl.className = 'dec-dir '+(d==='BUY'?'buy':d==='SELL'?'sell':'neutral');
+
+  var conf = META.confidence;
+  var ring = document.getElementById('confRing');
+  var circumf = 201;
+  ring.setAttribute('stroke-dashoffset', circumf - (conf/100)*circumf);
+  ring.setAttribute('stroke', d==='BUY'?'#00e676':d==='SELL'?'#ff1744':'#ffab00');
+
+  var numEl = document.getElementById('confNum');
+  numEl.textContent = conf + '%';
+  numEl.style.color = d==='BUY'?'var(--buy)':d==='SELL'?'var(--sell)':'var(--neu)';
+
+  var scoreNames = {flowtrend:'FlowTrend',smartband:'SmartBand',linreg:'LinReg',
+    voltix:'Voltix',momentum:'Momentum',signals:'Signals',candle:'Candle'};
+  var scores = META.scores;
+  var html = '';
+  var maxA = 2;
+  Object.keys(scores).forEach(function(k) {
+    var v = scores[k];
+    var pct = Math.abs(v)/maxA*50;
+    var isPos = v > 0;
+    var col = isPos?'var(--buy)':'var(--sell)';
+    var valCol = v>0?'var(--buy)':v<0?'var(--sell)':'var(--muted)';
+    html += '<div class="score-item">' +
+      '<div class="score-name">'+(scoreNames[k]||k)+'</div>' +
+      '<div class="score-bar-wrap"><div class="score-mid"></div>' +
+      '<div class="score-bar '+(isPos?'pos':'neg')+'" style="width:'+pct+'%;background:'+col+';opacity:'+(v===0?0:1)+'"></div></div>' +
+      '<div class="score-val" style="color:'+valCol+'">'+(v>0?'+':'')+v+'</div>' +
+      '</div>';
+  });
+  document.getElementById('scoresGrid').innerHTML = html;
+}
+
+function renderZoneBar() {
+  var last = CANDLES[CANDLES.length-1];
+  var lo = last.vt_be, hi = last.vt_te, range = hi - lo;
+  if(!range) return;
+
+  function pct(v) { return ((v-lo)/range*100).toFixed(1)+'%' }
+  var pricePct = ((last.c-lo)/range*100).toFixed(1);
+
+  var bar = document.getElementById('zoneBar');
+  var bm = ((last.vt_bm-lo)/range*100).toFixed(1);
+  var b  = ((last.vt_b -lo)/range*100).toFixed(1);
+  var t  = ((last.vt_t -lo)/range*100).toFixed(1);
+  var tm = ((last.vt_tm-lo)/range*100).toFixed(1);
+
+  bar.innerHTML =
+    '<div class="zs z-buy-ext"  style="left:0;width:'+bm+'%"></div>' +
+    '<div class="zs z-buy"      style="left:'+bm+'%;width:'+(parseFloat(b)-parseFloat(bm))+'%"></div>' +
+    '<div class="zs z-mid"      style="left:'+b+'%;width:'+(parseFloat(t)-parseFloat(b))+'%"></div>' +
+    '<div class="zs z-sell"     style="left:'+t+'%;width:'+(parseFloat(tm)-parseFloat(t))+'%"></div>' +
+    '<div class="zs z-sell-ext" style="left:'+tm+'%;right:0"></div>' +
+    '<div class="z-ptr"         style="left:'+pricePct+'%"></div>';
+
+  var liq = META.liq_zone;
+  var tag = document.getElementById('liqTag');
+  var isBuy = liq.indexOf('شراء') >= 0 && liq.indexOf('بيع') === -1;
+  var isSell = liq.indexOf('بيع') >= 0 && liq.indexOf('شراء') === -1;
+  tag.className = 'liq-tag ' + (isBuy?'liq-buy':isSell?'liq-sell':'liq-neu');
+  tag.textContent = '💧 ' + liq + ' · ' + META.zone_pct + '%';
+}
+
+function renderSLTP() {
+  var price = META.price;
+  var sl = META.sl;
+  var slD = Math.abs(price-sl);
+  var tp1D = Math.abs(price-META.tp1);
+  var tp2D = Math.abs(price-META.tp2);
+  var tp3D = Math.abs(price-META.tp3);
+  var rr1 = slD>0?(tp1D/slD).toFixed(2):'—';
+  var rr2 = slD>0?(tp2D/slD).toFixed(2):'—';
+  var rr3 = slD>0?(tp3D/slD).toFixed(2):'—';
+
+  document.getElementById('sltpBody').innerHTML =
+    '<div class="sltp-row"><span class="sltp-label">الدخول</span>' +
+    '<span class="sltp-price">'+price.toFixed(3)+'</span>' +
+    '<span class="sltp-rr">ATR '+META.atr+'</span></div>' +
+
+    '<div class="sltp-row"><span class="sltp-label" style="color:var(--sell)">🛑 Stop Loss</span>' +
+    '<span class="sltp-price" style="color:var(--sell)">'+sl.toFixed(3)+'</span>' +
+    '<span class="sltp-rr">'+slD.toFixed(3)+'</span></div>' +
+
+    '<div class="sltp-row"><span class="sltp-label" style="color:var(--buy)">🎯 TP1</span>' +
+    '<span class="sltp-price" style="color:var(--buy)">'+META.tp1.toFixed(3)+'</span>' +
+    '<span class="sltp-rr">R:R '+rr1+'</span></div>' +
+
+    '<div class="sltp-row"><span class="sltp-label" style="color:var(--buy)">🎯 TP2</span>' +
+    '<span class="sltp-price" style="color:var(--buy)">'+META.tp2.toFixed(3)+'</span>' +
+    '<span class="sltp-rr">R:R '+rr2+'</span></div>' +
+
+    '<div class="sltp-row"><span class="sltp-label" style="color:var(--buy)">🚀 TP3</span>' +
+    '<span class="sltp-price" style="color:var(--buy)">'+META.tp3.toFixed(3)+'</span>' +
+    '<span class="sltp-rr">R:R '+rr3+'</span></div>';
+}
+
+function destroyChart(id) {
+  if(chartInstances[id]) { try{chartInstances[id].destroy()}catch(e){} delete chartInstances[id]; }
+}
+
+function renderMainChart() {
+  destroyChart('chartMain');
+  var data = CANDLES.slice(-100);
+  var ctx = document.getElementById('chartMain').getContext('2d');
+
+  var labels = data.map(function(c){return c.dt});
+  var closes = data.map(function(c){return c.c});
+  var highs  = data.map(function(c){return c.h});
+  var lows   = data.map(function(c){return c.l});
+  var opens  = data.map(function(c){return c.o});
+  var ft     = data.map(function(c){return c.ft||null});
+  var sb1    = data.map(function(c){return c.sb1||null});
+
+  // Build bar colors: green if close>open, red otherwise
+  var barColors = data.map(function(c){
+    return c.c >= c.o ? 'rgba(0,230,118,0.85)' : 'rgba(255,23,68,0.85)';
+  });
+
+  // Use line chart with close prices + colored background
+  chartInstances['chartMain'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        {
+          label: 'High-Low',
+          data: data.map(function(c){return c.h - c.l}),
+          backgroundColor: barColors,
+          borderColor: barColors,
+          borderWidth: 0,
+          borderRadius: 1,
+          base: data.map(function(c){return c.l}),
+          // We'll overlay with close line
+          order: 2
+        },
+        {
+          type: 'line',
+          label: 'Close',
+          data: closes,
+          borderColor: 'rgba(255,255,255,0.4)',
+          borderWidth: 1,
+          pointRadius: 0,
+          tension: 0.1,
+          order: 1
+        },
+        {
+          type: 'line',
+          label: 'FlowTrend',
+          data: ft,
+          borderColor: 'rgba(0,176,255,0.7)',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3,
+          order: 0
+        },
+        {
+          type: 'line',
+          label: 'SmartBand',
+          data: sb1,
+          borderColor: 'rgba(255,171,0,0.6)',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          tension: 0.3,
+          order: 0
+        },
+        {
+          type: 'scatter',
+          label: 'Buy',
+          data: data.map(function(c,i){return (c.sb||c.svb)?{x:i,y:c.l*0.9994}:null}).filter(Boolean),
+          backgroundColor: '#00e676',
+          pointRadius: 5,
+          pointStyle: 'triangle',
+          order: -1
+        },
+        {
+          type: 'scatter',
+          label: 'Sell',
+          data: data.map(function(c,i){return (c.ss||c.svs)?{x:i,y:c.h*1.0006}:null}).filter(Boolean),
+          backgroundColor: '#ff1744',
+          pointRadius: 5,
+          pointStyle: 'triangle',
+          rotation: 180,
+          order: -1
+        },
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      plugins: {
+        legend: {display: false},
+        tooltip: {
+          backgroundColor: 'rgba(7,9,14,0.95)',
+          titleColor: '#00b0ff',
+          bodyColor: '#dde8f0',
+          borderColor: 'rgba(0,176,255,0.2)',
+          borderWidth: 1,
+        }
+      },
+      scales: {
+        x: {
+          grid: {color: 'rgba(0,176,255,0.04)'},
+          ticks: {color: '#4a6070', maxTicksLimit: 5, font: {size: 9}}
+        },
+        y: {
+          position: 'right',
+          grid: {color: 'rgba(0,176,255,0.04)'},
+          ticks: {color: '#4a6070', font: {size: 9}}
+        }
+      }
+    }
+  });
+}
+
+function renderSignalsPage() {
+  var sigCls = {Buy:'sb',Sell:'ss',Dip:'sd',VBuy:'svb',VSell:'svs'};
+  var sorted = SIGNALS.slice().sort(function(a,b){return b.t-a.t});
+  var html = '';
+  sorted.forEach(function(s) {
+    var isBull = s.type==='Buy'||s.type==='VBuy'||s.type==='Dip';
+    var col = isBull?'var(--buy)':'var(--sell)';
+    html += '<div class="sig-row">' +
+      '<span class="sig-badge '+(sigCls[s.type]||'sb')+'">'+s.type+'</span>' +
+      '<span class="sig-time">'+s.dt+'</span>' +
+      '<span class="sig-price" style="color:'+col+'">'+s.p.toFixed(3)+'</span>' +
+      '</div>';
+  });
+  document.getElementById('sigList').innerHTML = html || '<div style="color:var(--muted);font-size:12px;padding:10px">لا توجد إشارات</div>';
+
+  var c100 = CANDLES.slice(-100);
+  var lbs = c100.map(function(c){return c.dt});
+
+  function mkLine(id, datasets) {
+    destroyChart(id);
+    var el = document.getElementById(id);
+    if(!el) return;
+    chartInstances[id] = new Chart(el.getContext('2d'), {
+      type:'line', data:{labels:lbs,datasets:datasets},
+      options:{responsive:true,maintainAspectRatio:false,animation:false,
+        plugins:{legend:{display:false}},
+        scales:{
+          x:{grid:{color:'rgba(0,176,255,0.04)'},ticks:{color:'#4a6070',maxTicksLimit:4,font:{size:9}}},
+          y:{position:'right',grid:{color:'rgba(0,176,255,0.04)'},ticks:{color:'#4a6070',font:{size:9}}}
+        }
+      }
+    });
+  }
+
+  mkLine('chartFT',[
+    {label:'FT',data:c100.map(function(c){return c.ft}),borderColor:'#00b0ff',borderWidth:2,pointRadius:0,tension:.3,fill:false},
+    {label:'Band',data:c100.map(function(c){return c.ft_b}),borderColor:'rgba(0,176,255,0.3)',borderWidth:1,borderDash:[3,3],pointRadius:0,tension:.3,fill:false},
+  ]);
+  mkLine('chartLR',[
+    {label:'LR',data:c100.map(function(c){return c.lr}),borderColor:'#ffd700',borderWidth:2,pointRadius:0,tension:.2,fill:false},
+    {label:'SL',data:c100.map(function(c){return c.sl}),borderColor:'rgba(255,171,0,0.4)',borderWidth:1,borderDash:[3,3],pointRadius:0,tension:.2,fill:false},
+  ]);
+  mkLine('chartSB',[
+    {label:'P',data:c100.map(function(c){return c.c}),borderColor:'rgba(255,255,255,0.4)',borderWidth:1,pointRadius:0,fill:false},
+    {label:'SB1',data:c100.map(function(c){return c.sb1}),borderColor:'#ffab00',borderWidth:2,pointRadius:0,tension:.3,fill:false},
+    {label:'SB2',data:c100.map(function(c){return c.sb2}),borderColor:'rgba(255,171,0,0.35)',borderWidth:1,borderDash:[3,3],pointRadius:0,tension:.3,fill:false},
+  ]);
+}
+
+// ══ FILE UPLOAD ══
+function fVal(r,k){var v=(r[k]||'').trim();return(!v||v==='0')?0:(parseFloat(v)||0)}
+
+function processCSV(text, fname) {
+  var lines = text.trim().split('\n');
+  var hdrs = lines[0].split(',').map(function(h){return h.trim()});
+  var rows = [];
+  for(var i=1;i<lines.length;i++){
+    var vals = lines[i].split(',');
+    var obj={};
+    hdrs.forEach(function(h,idx){obj[h]=vals[idx]||''});
+    if(obj['time']&&obj['close']) rows.push(obj);
+  }
+
+  if(!rows.length){alert('❌ مفيش بيانات صالحة');return}
+
+  var newC=[], newS=[];
+  rows.forEach(function(r){
+    var t=parseInt(r['time']);
+    var o=fVal(r,'open'),h=fVal(r,'high'),l=fVal(r,'low'),c=fVal(r,'close');
+    if(!c) return;
+    var d=new Date(t*1000);
+    var dt=(d.getMonth()+1).toString().padStart(2,'0')+'/'+(d.getDate()).toString().padStart(2,'0')+' '+(d.getHours()).toString().padStart(2,'0')+':'+(d.getMinutes()).toString().padStart(2,'0');
+
+    var can={t:t,dt:dt,
+      o:+o.toFixed(3),h:+h.toFixed(3),l:+l.toFixed(3),c:+c.toFixed(3),
+      vt_te:+fVal(r,'Voltix Top Extreme').toFixed(3),
+      vt_tm:+fVal(r,'Voltix Top Mid').toFixed(3),
+      vt_t:+fVal(r,'Voltix Top').toFixed(3),
+      vt_b:+fVal(r,'Voltix Bottom').toFixed(3),
+      vt_bm:+fVal(r,'Voltix Bottom Mid').toFixed(3),
+      vt_be:+fVal(r,'Voltix Bottom Extreme').toFixed(3),
+      ft:+fVal(r,'FlowTrend').toFixed(3),
+      ft_b:+fVal(r,'FlowTrend Band').toFixed(3),
+      sb1:+fVal(r,'SmartBand Trail 1').toFixed(3),
+      sb2:+fVal(r,'SmartBand Trail 2').toFixed(3),
+      lr:+fVal(r,'LinReg Candles (Close)').toFixed(3),
+      sl:+fVal(r,'Signal Line').toFixed(3),
+    };
+
+    if(fVal(r,'Buy Signal')){can.sb=1;newS.push({t:t,dt:dt,type:'Buy',p:+c.toFixed(3)})}
+    if(fVal(r,'Sell Signal')){can.ss=1;newS.push({t:t,dt:dt,type:'Sell',p:+c.toFixed(3)})}
+    if(fVal(r,'Voltix Buy Signal')){can.svb=1;newS.push({t:t,dt:dt,type:'VBuy',p:+c.toFixed(3)})}
+    if(fVal(r,'Voltix Sell Signal')){can.svs=1;newS.push({t:t,dt:dt,type:'VSell',p:+c.toFixed(3)})}
+    if(fVal(r,'Dip Signal')){can.sd=1;newS.push({t:t,dt:dt,type:'Dip',p:+c.toFixed(3)})}
+    newC.push(can);
+  });
+
+  CANDLES=newC; SIGNALS=newS;
+
+  var last=CANDLES[CANDLES.length-1], prev=CANDLES[CANDLES.length-2];
+  var price=last.c;
+  var ft_bull=last.ft<last.ft_b, sb_bull=price>last.sb1, lr_bull=last.lr>last.sl;
+  var zr=last.vt_te-last.vt_be, zp=zr?(price-last.vt_be)/zr:0.5;
+  var volt_s=zp<0.3?2:zp<0.45?1:zp>0.7?-2:zp>0.55?-1:0;
+  var mom5=CANDLES.slice(-6), momV=(mom5[mom5.length-1].c-mom5[0].c)/mom5[0].c*100;
+  var rec10=CANDLES.slice(-10);
+  var bs=rec10.filter(function(c){return c.sb||c.svb}).length;
+  var ss2=rec10.filter(function(c){return c.ss||c.svs}).length;
+  var sig_s=Math.max(-2,Math.min(2,bs-ss2));
+  var body=Math.abs(price-last.o), spread=last.h-last.l+0.001;
+  var can_s=price>last.o&&body/spread>.5?1:price<last.o&&body/spread>.5?-1:0;
+  var ft_s=ft_bull?1:-1, sb_s=sb_bull?1:-1, lr_s=lr_bull?1:-1;
+  var mom_s=momV>.02?1:momV<-.02?-1:0;
+  var total=ft_s+sb_s+lr_s+volt_s*1.5+mom_s+sig_s+can_s;
+  var conf=Math.round(((total+10)/20)*1000)/10;
+  var dir=total>.5?'BUY':total<-.5?'SELL':'NEUTRAL';
+  var atr14=CANDLES.slice(-14).reduce(function(s,c){return s+(c.h-c.l)},0)/14;
+  var sl_p=dir==='BUY'?+(last.vt_be-atr14*.3).toFixed(3):+(last.vt_te+atr14*.3).toFixed(3);
+
+  META={
+    pair:fname.replace(/\.csv$/i,'').replace(/_/g,'/'),tf:'CSV',
+    last_dt:last.dt,price:price,
+    chg:prev?+((price-prev.c)/prev.c*100).toFixed(4):0,
+    direction:dir,confidence:conf,total_score:+total.toFixed(2),
+    ft_bull:ft_bull,sb_bull:sb_bull,lr_bull:lr_bull,
+    zone_pct:+(zp*100).toFixed(1),
+    liq_zone:zp<0.3?'ذروة بيع - منطقة شراء':zp<0.45?'منطقة شراء محتملة':zp>0.7?'ذروة شراء - منطقة بيع':zp>0.55?'منطقة بيع محتملة':'منطقة محايدة',
+    scores:{flowtrend:ft_s,smartband:sb_s,linreg:lr_s,voltix:volt_s,momentum:mom_s,signals:sig_s,candle:can_s},
+    support:[last.vt_be,last.vt_bm,last.vt_b],
+    resist:[last.vt_t,last.vt_tm,last.vt_te],
+    sl:sl_p,
+    tp1:dir==='BUY'?last.vt_b:last.vt_t,
+    tp2:dir==='BUY'?last.vt_t:last.vt_b,
+    tp3:dir==='BUY'?last.vt_te:last.vt_be,
+    atr:+atr14.toFixed(3)
+  };
+
+  Object.keys(chartInstances).forEach(function(k){try{chartInstances[k].destroy()}catch(e){}delete chartInstances[k]});
+  renderAll();
+  showPage('dec', document.querySelector('.nav-btn'));
+  alert('✅ '+newC.length+' شمعة\nالقرار: '+dir+' ('+conf+'%)');
+}
+
+document.getElementById('fInput').addEventListener('change',function(e){
+  var f=e.target.files[0]; if(f){var rd=new FileReader();rd.onload=function(ev){processCSV(ev.target.result,f.name)};rd.readAsText(f)} e.target.value='';
+});
+var upZ=document.getElementById('upZone');
+upZ.addEventListener('dragover',function(e){e.preventDefault();upZ.classList.add('drag')});
+upZ.addEventListener('dragleave',function(){upZ.classList.remove('drag')});
+upZ.addEventListener('drop',function(e){e.preventDefault();upZ.classList.remove('drag');var f=e.dataTransfer.files[0];if(f){var rd=new FileReader();rd.onload=function(ev){processCSV(ev.target.result,f.name)};rd.readAsText(f)}});
+
+// Init
+Chart.defaults.color='#4a6070';
+Chart.defaults.font.size=9;
+Chart.defaults.plugins.legend.display=false;
+renderAll();
+</script>
+</body>
+</html>
